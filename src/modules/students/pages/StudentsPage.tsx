@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Alert, App, Button, Flex, Form, Input, Select } from 'antd';
 import type { TableProps } from 'antd';
 import { PlusOutlined } from '@ant-design/icons';
@@ -6,19 +6,24 @@ import { formatUkrainianPhone, normalizeUkrainianPhone } from '@/shared/utils/uk
 import { AddStudentModal } from '@/modules/students/components/AddStudentModal';
 import { EditStudentModal } from '@/modules/students/components/EditStudentModal';
 import { type StudentFormValues } from '@/modules/students/components/StudentFormModal';
+import { StudentsStatsCards } from '@/modules/students/components/StudentsStatsCards';
 import { StudentsTable } from '@/modules/students/components/StudentsTable';
-import { ACCOUNT_STATUS_LABELS } from '@/modules/students/constants';
+import {
+  STUDENT_CATEGORIES,
+  TRAINING_STATUS_LABELS,
+} from '@/modules/students/constants';
 import { buildUpdateStudentBody, profileDetailsFromCard } from '@/modules/students/utils/studentProfileForm';
+import { useGetGroupsQuery } from '@/store/api/endpoints/groupsApi';
 import {
   useArchiveStudentMutation,
   useCreateStudentMutation,
   useGetStudentQuery,
   useGetStudentsQuery,
   useUpdateStudentMutation,
-  type StudentAccountStatus,
   type StudentCategory,
   type StudentListItem,
   type StudentSortBy,
+  type TrainingStatus,
 } from '@/store/api/endpoints/studentsApi';
 
 const PAGE_SIZE = 20;
@@ -28,9 +33,11 @@ interface StudentsPageProps {
   cardPathPrefix?: string;
 }
 
-const statusOptions = (Object.keys(ACCOUNT_STATUS_LABELS) as StudentAccountStatus[]).map(
-  (value) => ({ value, label: ACCOUNT_STATUS_LABELS[value] }),
+const trainingStatusOptions = (Object.keys(TRAINING_STATUS_LABELS) as TrainingStatus[]).map(
+  (value) => ({ value, label: TRAINING_STATUS_LABELS[value] }),
 );
+
+const categoryOptions = STUDENT_CATEGORIES.map((value) => ({ value, label: value }));
 
 const sortFields: StudentSortBy[] = ['firstName', 'lastName', 'email', 'phone', 'status', 'createdAt'];
 
@@ -47,7 +54,9 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
   const [editingStudent, setEditingStudent] = useState<StudentListItem | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [search, setSearch] = useState('');
-  const [status, setStatus] = useState<StudentAccountStatus>();
+  const [groupId, setGroupId] = useState<string>();
+  const [trainingStatus, setTrainingStatus] = useState<TrainingStatus>();
+  const [category, setCategory] = useState<StudentCategory>();
   const [page, setPage] = useState(1);
   const [sortBy, setSortBy] = useState<StudentSortBy>('lastName');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
@@ -55,18 +64,61 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
   const [createStudent, { isLoading: isSending }] = useCreateStudentMutation();
   const [updateStudent, { isLoading: isSaving }] = useUpdateStudentMutation();
   const [archiveStudent] = useArchiveStudentMutation();
-  const { data: studentCard, isFetching: isStudentLoading } = useGetStudentQuery(editingStudent?.id ?? '', {
-    skip: !editingStudent,
-  });
-  const { data, isLoading, isFetching, error } = useGetStudentsQuery({
+  const { data: studentCard, isFetching: isStudentLoading } = useGetStudentQuery(
+    editingStudent?.id ?? '',
+    { skip: !editingStudent },
+  );
+  const { data: groupsData } = useGetGroupsQuery();
+
+  const listQuery = {
     search,
-    status,
+    groupId,
+    trainingStatus,
+    category,
     sortBy,
     sortOrder,
     page,
     limit: PAGE_SIZE,
+  };
+
+  const { data, isLoading, isFetching, error } = useGetStudentsQuery(listQuery);
+  const { data: totalData, isLoading: totalLoading } = useGetStudentsQuery({ limit: 1, page: 1 });
+  const { data: activeData, isLoading: activeLoading } = useGetStudentsQuery({
+    status: 'ACTIVE',
+    limit: 1,
+    page: 1,
   });
+  const { data: awaitingData, isLoading: awaitingLoading } = useGetStudentsQuery({
+    trainingStatus: 'NEW',
+    limit: 1,
+    page: 1,
+  });
+  const { data: archivedData, isLoading: archivedLoading } = useGetStudentsQuery({
+    status: 'ARCHIVED',
+    limit: 1,
+    page: 1,
+  });
+
   const { message, modal } = App.useApp();
+
+  const stats = useMemo(
+    () => ({
+      total: totalData?.pagination.total ?? 0,
+      active: activeData?.pagination.total ?? 0,
+      awaitingAccess: awaitingData?.pagination.total ?? 0,
+      archived: archivedData?.pagination.total ?? 0,
+    }),
+    [totalData, activeData, awaitingData, archivedData],
+  );
+
+  const groupOptions = useMemo(
+    () =>
+      (groupsData?.groups ?? []).map((group) => ({
+        value: group.id,
+        label: group.name,
+      })),
+    [groupsData?.groups],
+  );
 
   const openAddStudentModal = () => {
     addForm.resetFields();
@@ -88,12 +140,12 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
       message.success('Студента успішно створено і запрошення надіслано');
       setIsAddOpen(false);
       addForm.resetFields();
-    } catch (error: unknown) {
-      const apiMessage = (error as { data?: { message?: string | string[] } }).data?.message;
+    } catch (createError: unknown) {
+      const apiMessage = (createError as { data?: { message?: string | string[] } }).data?.message;
       message.error(
         Array.isArray(apiMessage)
           ? apiMessage.join(', ')
-          : apiMessage || 'Не вдалося надіслати запрошення студенту'
+          : apiMessage || 'Не вдалося надіслати запрошення студенту',
       );
     }
   };
@@ -130,10 +182,12 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
       message.success('Дані студента збережено');
       setEditingStudent(null);
       editForm.resetFields();
-    } catch (error: unknown) {
-      const apiMessage = (error as { data?: { message?: string | string[] } }).data?.message;
+    } catch (editError: unknown) {
+      const apiMessage = (editError as { data?: { message?: string | string[] } }).data?.message;
       message.error(
-        Array.isArray(apiMessage) ? apiMessage.join(', ') : apiMessage || 'Не вдалося зберегти студента'
+        Array.isArray(apiMessage)
+          ? apiMessage.join(', ')
+          : apiMessage || 'Не вдалося зберегти студента',
       );
     }
   };
@@ -150,12 +204,13 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
         try {
           await archiveStudent(student.id).unwrap();
           message.success('Студента архівовано');
-        } catch (error: unknown) {
-          const apiMessage = (error as { data?: { message?: string | string[] } }).data?.message;
+        } catch (archiveError: unknown) {
+          const apiMessage = (archiveError as { data?: { message?: string | string[] } }).data
+            ?.message;
           message.error(
             Array.isArray(apiMessage)
               ? apiMessage.join(', ')
-              : apiMessage || 'Не вдалося архівувати студента'
+              : apiMessage || 'Не вдалося архівувати студента',
           );
         } finally {
           setDeletingId(null);
@@ -167,35 +222,73 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
   const onTableChange: TableProps<StudentListItem>['onChange'] = (pagination, _filters, sorter) => {
     setPage(pagination.current ?? 1);
 
-    if (!Array.isArray(sorter) && typeof sorter.field === 'string' && isSortField(sorter.field)) {
-      setSortBy(sorter.field);
+    if (Array.isArray(sorter)) return;
+
+    const field =
+      typeof sorter.columnKey === 'string' && sorter.columnKey === 'student'
+        ? 'lastName'
+        : typeof sorter.field === 'string'
+          ? sorter.field
+          : undefined;
+
+    if (field && isSortField(field)) {
+      setSortBy(field);
       setSortOrder(sorter.order === 'descend' ? 'desc' : 'asc');
     }
   };
 
   return (
-    <Flex vertical>
+    <Flex vertical gap={16}>
+      <StudentsStatsCards
+        stats={stats}
+        loading={totalLoading || activeLoading || awaitingLoading || archivedLoading}
+      />
+
       <Flex align="center" justify="space-between" wrap gap={12}>
         <Flex gap={12} wrap>
           <Input.Search
             allowClear
-            placeholder="Пошук за ПІБ, email або телефоном"
+            placeholder="Пошук студента..."
             onSearch={(value) => {
               setSearch(value.trim());
               setPage(1);
             }}
-            style={{ width: 320 }}
+            style={{ width: 260 }}
           />
           <Select
             allowClear
-            placeholder="Статус акаунта"
-            value={status}
-            options={statusOptions}
+            placeholder="Усі групи"
+            value={groupId}
+            options={groupOptions}
             onChange={(value) => {
-              setStatus(value);
+              setGroupId(value);
               setPage(1);
             }}
-            style={{ width: 200 }}
+            style={{ width: 180 }}
+            showSearch
+            optionFilterProp="label"
+          />
+          <Select
+            allowClear
+            placeholder="Усі статуси"
+            value={trainingStatus}
+            options={trainingStatusOptions}
+            onChange={(value) => {
+              setTrainingStatus(value);
+              setPage(1);
+            }}
+            style={{ width: 180 }}
+          />
+          <Select
+            allowClear
+            placeholder="Усі категорії"
+            value={category}
+            options={categoryOptions}
+            onChange={(value) => {
+              setCategory(value);
+              setPage(1);
+            }}
+            style={{ width: 160 }}
           />
         </Flex>
         {mode === 'manage' ? (
@@ -205,14 +298,9 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
         ) : null}
       </Flex>
 
-      {error && (
-        <Alert
-          type="error"
-          showIcon
-          title="Не вдалося завантажити список студентів"
-          style={{ marginTop: 24 }}
-        />
-      )}
+      {error ? (
+        <Alert type="error" showIcon title="Не вдалося завантажити список студентів" />
+      ) : null}
 
       <StudentsTable
         students={data?.students ?? []}
@@ -229,30 +317,34 @@ export const StudentsPage: React.FC<StudentsPageProps> = ({
       />
 
       {mode === 'manage' ? (
-      <>
-      <AddStudentModal
-        open={isAddOpen}
-        form={addForm}
-        isSending={isSending}
-        onClose={() => {
-          addForm.resetFields();
-          setIsAddOpen(false);
-        }}
-        onSubmit={onFinish}
-      />
+        <>
+          <AddStudentModal
+            open={isAddOpen}
+            form={addForm}
+            isSending={isSending}
+            onClose={() => {
+              addForm.resetFields();
+              setIsAddOpen(false);
+            }}
+            onSubmit={onFinish}
+          />
 
-      <EditStudentModal
-        open={Boolean(editingStudent)}
-        form={editForm}
-        isSending={isSaving || isStudentLoading}
-        studentName={editingStudent ? `${editingStudent.lastName} ${editingStudent.firstName}` : undefined}
-        onClose={() => {
-          editForm.resetFields();
-          setEditingStudent(null);
-        }}
-        onSubmit={onEditFinish}
-      />
-      </>
+          <EditStudentModal
+            open={Boolean(editingStudent)}
+            form={editForm}
+            isSending={isSaving || isStudentLoading}
+            studentName={
+              editingStudent
+                ? `${editingStudent.lastName} ${editingStudent.firstName}`
+                : undefined
+            }
+            onClose={() => {
+              editForm.resetFields();
+              setEditingStudent(null);
+            }}
+            onSubmit={onEditFinish}
+          />
+        </>
       ) : null}
     </Flex>
   );

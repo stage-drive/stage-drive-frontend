@@ -1,18 +1,64 @@
-import { Alert, Button, Card, Flex, Skeleton, Typography } from 'antd';
+import { useMemo, useState } from 'react';
+import { Alert, Button, Card, Flex, Skeleton, Tag, Typography } from 'antd';
 import { formatLessonTime } from '@/modules/dashboard/components/formatLessonTime';
-import { useGetStudentDashboardQuery } from '@/store/api/endpoints/dashboardApi';
-import { useGetMyStudentProfileQuery } from '@/store/api/endpoints/studentsApi';
+import { LESSON_STATUS_LABELS } from '@/modules/practice/constants';
+import { instructorCancelledText, personName } from '@/modules/practice/utils/practiceRules';
+import { ScheduleCalendar, type ScheduleEntry } from '@/modules/schedule/components/ScheduleCalendar';
+import { TheoryLessonContentModal } from '@/modules/schedule/components/TheoryLessonContentModal';
+import { boundsForView, todayKey, type ScheduleViewMode } from '@/modules/schedule/utils/calendarRange';
+import {
+  THEORY_FORMAT_COLORS,
+  THEORY_FORMAT_LABELS,
+  theoryLessonFormat,
+} from '@/modules/schedule/utils/theoryFormat';
+import { TRANSMISSION_LABELS } from '@/modules/students/constants';
+import { useGetMyLessonsQuery, type ScheduleLessonItem } from '@/store/api/endpoints/lessonsApi';
 
 const { Text, Title } = Typography;
 
-export const StudentSchedulePage = () => {
-  const { data, isLoading, isError, refetch } = useGetStudentDashboardQuery();
-  const { data: profile } = useGetMyStudentProfileQuery();
+const entryFromLesson = (lesson: ScheduleLessonItem): ScheduleEntry => {
+  if (lesson.type === 'THEORY') {
+    return {
+      id: lesson.id,
+      type: 'THEORY',
+      status: lesson.status,
+      title: lesson.topic,
+      meta: lesson.group.name,
+      scheduledAt: lesson.scheduledAt,
+      format: theoryLessonFormat(lesson),
+    };
+  }
+  return {
+    id: lesson.id,
+    type: 'PRACTICE',
+    status: lesson.status,
+    title: personName(lesson.instructor),
+    meta: lesson.car?.plateNumber ?? '',
+    scheduledAt: lesson.scheduledAt,
+  };
+};
 
-  if (isLoading) {
+export const StudentSchedulePage = () => {
+  const [mode, setMode] = useState<ScheduleViewMode>('week');
+  const [cursor, setCursor] = useState(() => todayKey('Europe/Kyiv'));
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [contentId, setContentId] = useState<string | null>(null);
+  const bounds = useMemo(() => boundsForView(cursor, mode, 'Europe/Kyiv'), [cursor, mode]);
+  const { data, isLoading, isError, refetch } = useGetMyLessonsQuery({
+    ...bounds,
+    includeCancelled: true,
+  });
+  const timeZone = data?.timezone ?? 'Europe/Kyiv';
+  const selected = data?.items.find((lesson) => lesson.id === selectedId) ?? null;
+  const selectedTheoryFormat =
+    selected?.type === 'THEORY' ? theoryLessonFormat(selected) : null;
+  const cancelNote =
+    selected?.type === 'PRACTICE' ? instructorCancelledText(selected, timeZone) : null;
+
+  if (isLoading && !data) {
     return (
       <Card>
-        <Skeleton active paragraph={{ rows: 4 }} />
+        <Skeleton active paragraph={{ rows: 6 }} />
       </Card>
     );
   }
@@ -32,36 +78,73 @@ export const StudentSchedulePage = () => {
     );
   }
 
-  const timezone = data.organization.timezone;
-  const practiceClosed = profile?.student && !profile.student.instructorId;
-
   return (
     <Flex vertical gap={16}>
       <Title level={3} style={{ margin: 0 }}>
-        Мої заняття
+        Мій розклад
       </Title>
-      {practiceClosed ? (
-        <Alert
-          type="info"
-          showIcon
-          title="Немає доступу. Пройдіть курс теорії та отримайте допуск до практики."
+      <Card>
+        <ScheduleCalendar
+          cursor={cursor}
+          mode={mode}
+          timeZone={timeZone}
+          entries={data.items.map(entryFromLesson)}
+          onCursorChange={setCursor}
+          onModeChange={setMode}
+          onSelect={setSelectedId}
         />
-      ) : null}
-      {data.upcomingLessons.length === 0 ? (
-        <Card>
-          <Text type="secondary">Найближчих занять немає</Text>
+      </Card>
+      {selected ? (
+        <Card title={selected.type === 'THEORY' ? selected.topic : 'Практичне заняття'}>
+          <Flex vertical gap={4}>
+            <Text>{LESSON_STATUS_LABELS[selected.status]}</Text>
+            <Text type="secondary">{formatLessonTime(selected.scheduledAt, timeZone)}</Text>
+            {selected.type === 'THEORY' ? (
+              <>
+                <Flex gap={8} wrap align="center">
+                  <Text type="secondary">
+                    {selected.group.name} · {selected.teacher.lastName} {selected.teacher.firstName}
+                  </Text>
+                  {selectedTheoryFormat ? (
+                    <Tag color={THEORY_FORMAT_COLORS[selectedTheoryFormat]}>
+                      {THEORY_FORMAT_LABELS[selectedTheoryFormat]}
+                    </Tag>
+                  ) : null}
+                </Flex>
+                {selected.classroom ? (
+                  <Text type="secondary">Аудиторія: {selected.classroom}</Text>
+                ) : null}
+                {selected.onlineLink ? (
+                  <Text type="secondary">
+                    Стрім / запис:{' '}
+                    <a href={selected.onlineLink} target="_blank" rel="noreferrer">
+                      {selected.onlineLink}
+                    </a>
+                  </Text>
+                ) : null}
+              </>
+            ) : (
+              <>
+                <Text>{personName(selected.instructor)}</Text>
+                {selected.car ? (
+                  <Text type="secondary">
+                    {selected.car.plateNumber} · {selected.car.category} ·{' '}
+                    {TRANSMISSION_LABELS[selected.car.transmission]}
+                  </Text>
+                ) : null}
+                {selected.meetingPlace ? <Text type="secondary">{selected.meetingPlace}</Text> : null}
+                {cancelNote ? <Text>{cancelNote}</Text> : null}
+              </>
+            )}
+          </Flex>
+          {selected.type === 'THEORY' ? (
+            <Button style={{ marginTop: 12 }} onClick={() => setContentId(selected.id)}>
+              Матеріали
+            </Button>
+          ) : null}
         </Card>
-      ) : (
-        data.upcomingLessons.map((lesson) => (
-          <Card key={lesson.id}>
-            <Flex vertical gap={4}>
-              <Text strong>{lesson.groupName}</Text>
-              <Text>{lesson.topic}</Text>
-              <Text type="secondary">{formatLessonTime(lesson.scheduledAt, timezone)}</Text>
-            </Flex>
-          </Card>
-        ))
-      )}
+      ) : null}
+      <TheoryLessonContentModal lessonId={contentId} onClose={() => setContentId(null)} />
     </Flex>
   );
 };

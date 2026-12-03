@@ -36,7 +36,7 @@ export const ProfileDetailsForm: FC<ProfileDetailsFormProps> = ({ form, isSaving
       <Form.Item
         label="Email"
         name="email"
-        extra="Email змінити поки неможливо: відповідні API endpoints ще не реалізовані на сервері."
+        extra="Email змінюється в блоці «Зміна email» нижче. Тут він лише для перегляду."
       >
         <Input prefix={<MailOutlined />} autoComplete="email" disabled />
       </Form.Item>

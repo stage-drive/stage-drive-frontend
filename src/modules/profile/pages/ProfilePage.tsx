@@ -4,6 +4,7 @@ import type { UploadProps } from 'antd';
 import { useNavigate } from 'react-router-dom';
 import { useDispatch } from 'react-redux';
 import {
+  useChangeMyEmailMutation,
   useChangeMyPasswordMutation,
   useDeleteMeMutation,
   useDeleteMyAvatarMutation,
@@ -22,6 +23,10 @@ import {
   ChangePasswordForm,
   type PasswordFormValues,
 } from '@/modules/profile/components/ChangePasswordForm';
+import {
+  ChangeEmailForm,
+  type ChangeEmailFormValues,
+} from '@/modules/profile/components/ChangeEmailForm';
 import { DeleteAccountSection } from '@/modules/profile/components/DeleteAccountSection';
 
 interface ApiError {
@@ -43,6 +48,7 @@ export const ProfilePage = () => {
   const [uploadAvatar, { isLoading: isUploadingAvatar }] = useUploadMyAvatarMutation();
   const [deleteAvatar, { isLoading: isDeletingAvatar }] = useDeleteMyAvatarMutation();
   const [changePassword, { isLoading: isChangingPassword }] = useChangeMyPasswordMutation();
+  const [changeEmail, { isLoading: isChangingEmail }] = useChangeMyEmailMutation();
   const [deleteMe, { isLoading: isDeletingAccount }] = useDeleteMeMutation();
   const { message } = App.useApp();
   const navigate = useNavigate();
@@ -108,6 +114,18 @@ export const ProfilePage = () => {
     }
   };
 
+  const onChangeEmail = async (values: ChangeEmailFormValues) => {
+    try {
+      const response = await changeEmail({
+        newEmail: values.newEmail.trim(),
+        currentPassword: values.currentPassword,
+      }).unwrap();
+      message.success(response.message || 'Лист для підтвердження нового email надіслано');
+    } catch (error: unknown) {
+      message.error(getErrorMessage(error, 'Не вдалося змінити email'));
+    }
+  };
+
   const onDeleteAccount = async () => {
     try {
       await deleteMe().unwrap();
@@ -162,6 +180,12 @@ export const ProfilePage = () => {
               isSaving={isChangingPassword}
               onSubmit={onChangePassword}
             />
+            <Card title="Зміна email">
+              <ChangeEmailForm
+                isSending={isChangingEmail}
+                onSubmit={(values) => void onChangeEmail(values)}
+              />
+            </Card>
             <DeleteAccountSection
               isDeleting={isDeletingAccount}
               onDelete={() => void onDeleteAccount()}

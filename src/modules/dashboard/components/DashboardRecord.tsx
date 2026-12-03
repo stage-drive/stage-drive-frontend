@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Avatar, Empty, Flex, Typography, theme } from 'antd';
+import { Empty, Flex, Typography, theme } from 'antd';
 
 const { Text } = Typography;
 
@@ -27,14 +27,36 @@ export const DashboardRecord = ({
       align="center"
       gap={12}
       style={{
-        padding: '12px 0',
+        padding: '12px 10px',
+        margin: '0 -10px',
+        borderRadius: token.borderRadiusLG,
         borderBottom: divided ? `1px solid ${token.colorSplit}` : undefined,
       }}
     >
-      <Avatar icon={icon} style={{ backgroundColor: iconColor, flex: 'none' }} />
+      <Flex
+        align="center"
+        justify="center"
+        style={{
+          width: 40,
+          height: 40,
+          borderRadius: 12,
+          background: `${iconColor}1a`,
+          color: iconColor,
+          fontSize: 18,
+          flex: 'none',
+        }}
+      >
+        {icon}
+      </Flex>
       <Flex vertical gap={2} style={{ flex: 1, minWidth: 0 }}>
-        <Text strong>{title}</Text>
-        {description ? <Text type="secondary">{description}</Text> : null}
+        <Text strong ellipsis>
+          {title}
+        </Text>
+        {description ? (
+          <Text type="secondary" ellipsis>
+            {description}
+          </Text>
+        ) : null}
       </Flex>
       {extra}
     </Flex>

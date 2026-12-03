@@ -17,9 +17,11 @@ export type StudentCategory =
   | 'DE'
   | 'T';
 export type TrainingStatus =
-  | 'INVITED'
+  | 'NEW'
   | 'ACTIVE'
+  | 'THEORY_COMPLETED'
   | 'PRACTICE'
+  | 'EXAM'
   | 'GRADUATED'
   | 'DROPPED'
   | 'ARCHIVED';
@@ -59,7 +61,10 @@ export interface StudentProfile {
   userId: string;
   organizationId: string;
   groupId?: string | null;
+  /** Nested group summary from GET /students/me (prefer with groupId). */
+  group?: StudentGroupSummary | null;
   instructorId?: string | null;
+  instructor?: StudentInstructorSummary | null;
   carId?: string | null;
   car?: PracticeCar | null;
   category?: StudentCategory | null;
@@ -68,6 +73,13 @@ export interface StudentProfile {
   birthDate?: string | null;
   address?: string | null;
   contractNumber?: string | null;
+}
+
+/** groupId або вкладений group.id — бекенд може віддати лише одне з двох. */
+export function resolveStudentGroupId(
+  student?: Pick<StudentProfile, 'groupId' | 'group'> | null,
+): string | undefined {
+  return student?.groupId ?? student?.group?.id ?? undefined;
 }
 
 export interface CreatedStudentInvitation {
@@ -94,7 +106,29 @@ export interface CreateStudentResponse {
 }
 
 export type StudentAccountStatus = 'INVITED' | 'ACTIVE' | 'BLOCKED' | 'ARCHIVED';
+export type StudentPaymentStatus = 'NOT_PAID' | 'PAID';
 export type StudentSortBy = 'firstName' | 'lastName' | 'email' | 'phone' | 'status' | 'createdAt';
+
+export interface StudentGroupSummary {
+  id: string;
+  name: string | null;
+}
+
+export interface StudentInstructorSummary {
+  id: string;
+  firstName: string;
+  lastName: string;
+}
+
+export interface StudentListTheoryProgress {
+  completedLessonCount: number;
+  totalLessonCount: number;
+}
+
+export interface StudentListPracticeProgress {
+  completedHours: number;
+  requiredHours: number;
+}
 
 export interface StudentListItem {
   id: string;
@@ -108,12 +142,23 @@ export interface StudentListItem {
   organizationId: string;
   category: StudentCategory | null;
   transmission: StudentTransmission | null;
+  trainingStatus?: TrainingStatus | null;
+  group?: StudentGroupSummary | null;
+  instructor?: StudentInstructorSummary | null;
+  paymentStatus?: StudentPaymentStatus | null;
+  theoryProgress?: StudentListTheoryProgress | null;
+  practiceProgress?: StudentListPracticeProgress | null;
   createdAt: string;
 }
 
 export interface StudentListQuery {
   search?: string;
   status?: StudentAccountStatus;
+  trainingStatus?: TrainingStatus;
+  groupId?: string;
+  instructorId?: string;
+  category?: StudentCategory;
+  paymentStatus?: StudentPaymentStatus;
   sortBy?: StudentSortBy;
   sortOrder?: 'asc' | 'desc';
   page?: number;

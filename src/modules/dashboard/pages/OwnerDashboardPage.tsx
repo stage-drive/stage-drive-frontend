@@ -1,14 +1,13 @@
-import { Alert, Button, Flex, Row, Statistic, Tag, Typography } from 'antd';
+import { Alert, Button, Flex, Row, Tag } from 'antd';
 import { BookOutlined, CarOutlined, TeamOutlined, UserSwitchOutlined } from '@ant-design/icons';
+import { DashboardBarChart } from '@/modules/dashboard/components/DashboardBarChart';
 import { DashboardCol } from '@/modules/dashboard/components/DashboardCol';
+import { DashboardDonutChart } from '@/modules/dashboard/components/DashboardDonutChart';
+import { DashboardHero } from '@/modules/dashboard/components/DashboardHero';
 import { DashboardPageSkeleton } from '@/modules/dashboard/components/DashboardPageSkeleton';
 import { DashboardWidget } from '@/modules/dashboard/components/DashboardWidget';
-import { MetricList } from '@/modules/dashboard/components/MetricList';
 import { StatsCard } from '@/modules/dashboard/components/StatsCard';
-import { OrganizationLogo } from '@/modules/organization/components/OrganizationLogo';
 import { useGetOwnerDashboardQuery } from '@/store/api/endpoints/dashboardApi';
-
-const { Title, Text } = Typography;
 
 export const OwnerDashboardPage = () => {
   const { data, isLoading, isError, refetch } = useGetOwnerDashboardQuery();
@@ -30,27 +29,19 @@ export const OwnerDashboardPage = () => {
     );
   }
 
-  const invitationTotal = data.invitations.pending + data.invitations.expired;
-
   return (
     <Flex vertical gap={24}>
-      <Flex align="center" justify="space-between" gap={16} wrap>
-        <Flex align="center" gap={16} style={{ minWidth: 0 }}>
-          <OrganizationLogo
-            logoUrl={data.organization.logoUrl}
-            name={data.organization.name}
-          />
-          <Flex vertical gap={4}>
-            <Title level={3} style={{ margin: 0 }}>
-              {data.organization.name}
-            </Title>
-            <Text type="secondary">Загальний огляд автошколи</Text>
-          </Flex>
-        </Flex>
-        <Tag color={data.organization.status === 'ACTIVE' ? 'success' : 'error'}>
-          {data.organization.status === 'ACTIVE' ? 'Автошкола активна' : 'Автошколу заблоковано'}
-        </Tag>
-      </Flex>
+      <DashboardHero
+        title={data.organization.name}
+        subtitle="Загальний огляд автошколи"
+        logoUrl={data.organization.logoUrl}
+        organizationName={data.organization.name}
+        extra={
+          <Tag color={data.organization.status === 'ACTIVE' ? 'success' : 'error'}>
+            {data.organization.status === 'ACTIVE' ? 'Автошкола активна' : 'Автошколу заблоковано'}
+          </Tag>
+        }
+      />
 
       <Row gutter={[16, 16]}>
         <DashboardCol xs={24} sm={12} lg={6}>
@@ -88,28 +79,53 @@ export const OwnerDashboardPage = () => {
       </Row>
 
       <Row gutter={[16, 16]}>
+        <DashboardCol xs={24} lg={14}>
+          <DashboardWidget title="Склад команди">
+            <DashboardBarChart
+              items={[
+                { label: 'Адміни', value: data.users.byRole.ADMIN, color: '#0052FF' },
+                { label: 'Студенти', value: data.users.byRole.STUDENT, color: '#13C2C2' },
+                { label: 'Викладачі', value: data.users.byRole.TEACHER, color: '#52C41A' },
+                { label: 'Інструктори', value: data.users.byRole.INSTRUCTOR, color: '#FAAD14' },
+              ]}
+            />
+          </DashboardWidget>
+        </DashboardCol>
+        <DashboardCol xs={24} lg={10}>
+          <DashboardWidget title="Статус користувачів">
+            <DashboardDonutChart
+              centerLabel="Всього"
+              items={[
+                { label: 'Активні', value: data.users.byStatus.ACTIVE, color: '#52C41A' },
+                { label: 'Запрошені', value: data.users.byStatus.INVITED, color: '#0052FF' },
+                { label: 'Заблоковані', value: data.users.byStatus.BLOCKED, color: '#f52629' },
+                { label: 'Архівні', value: data.users.byStatus.ARCHIVED, color: '#8c8c8c' },
+              ]}
+            />
+          </DashboardWidget>
+        </DashboardCol>
+      </Row>
+
+      <Row gutter={[16, 16]}>
         <DashboardCol xs={24} md={12}>
-          <DashboardWidget title="Користувачі автошколи">
-            <Flex vertical gap={20}>
-              <Statistic title="Всього" value={data.users.total} />
-              <MetricList
-                total={data.users.total}
-                items={[
-                  { label: 'Активні', value: data.users.byStatus.ACTIVE, color: '#52C41A' },
-                  { label: 'Запрошені', value: data.users.byStatus.INVITED, color: '#0052FF' },
-                  { label: 'Заблоковані', value: data.users.byStatus.BLOCKED, color: '#f52629' },
-                  { label: 'Архівні', value: data.users.byStatus.ARCHIVED, color: '#8c8c8c' },
-                ]}
-              />
-            </Flex>
+          <DashboardWidget title="Запрошення">
+            <DashboardDonutChart
+              centerLabel="Запрошення"
+              items={[
+                { label: 'Очікують', value: data.invitations.pending, color: '#FAAD14' },
+                { label: 'Прострочені', value: data.invitations.expired, color: '#f52629' },
+              ]}
+            />
           </DashboardWidget>
         </DashboardCol>
         <DashboardCol xs={24} md={12}>
-          <DashboardWidget title="Запрошення">
-            <MetricList
-              total={invitationTotal}
+          <DashboardWidget title="Активність школи">
+            <DashboardBarChart
+              height={160}
               items={[
-                { label: 'Очікують активації', value: data.invitations.pending, color: '#FAAD14' },
+                { label: 'Активні', value: data.users.byStatus.ACTIVE, color: '#52C41A' },
+                { label: 'Запрошені', value: data.users.byStatus.INVITED, color: '#0052FF' },
+                { label: 'Очікують', value: data.invitations.pending, color: '#FAAD14' },
                 { label: 'Прострочені', value: data.invitations.expired, color: '#f52629' },
               ]}
             />

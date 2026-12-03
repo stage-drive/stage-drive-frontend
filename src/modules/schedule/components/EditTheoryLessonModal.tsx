@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Form, Input, InputNumber, Modal } from 'antd';
+import { Alert, Form, Input, InputNumber, Modal } from 'antd';
 
 interface TheoryLessonValues {
   topic: string;
@@ -10,14 +10,16 @@ interface EditTheoryLessonModalProps {
   open: boolean;
   isSending: boolean;
   topic?: string;
+  durationMin?: number;
   onClose: () => void;
-  onSubmit: (body: TheoryLessonValues) => void;
+  onSubmit: (body: { topic: string; durationMin: number }) => void;
 }
 
 export const EditTheoryLessonModal = ({
   open,
   isSending,
   topic,
+  durationMin = 90,
   onClose,
   onSubmit,
 }: EditTheoryLessonModalProps) => {
@@ -25,8 +27,11 @@ export const EditTheoryLessonModal = ({
 
   useEffect(() => {
     if (!open) return;
-    form.setFieldsValue({ topic, durationMin: 90 });
-  }, [form, open, topic]);
+    form.setFieldsValue({
+      topic,
+      durationMin,
+    });
+  }, [durationMin, form, open, topic]);
 
   return (
     <Modal
@@ -40,10 +45,24 @@ export const EditTheoryLessonModal = ({
         form.resetFields();
         onClose();
       }}
-      onOk={() => void form.validateFields().then(onSubmit)}
+      onOk={() =>
+        void form.validateFields().then((values) =>
+          onSubmit({
+            topic: values.topic.trim(),
+            durationMin: values.durationMin,
+          }),
+        )
+      }
       destroyOnHidden
     >
       <Form form={form} layout="vertical">
+        <Alert
+          type="info"
+          showIcon
+          style={{ marginBottom: 16 }}
+          title="Тут змінюються тема і тривалість"
+          description="Аудиторію в цій формі змінити не можна. Відео для самостійного перегляду додається в матеріали уроку курсу."
+        />
         <Form.Item
           label="Тема"
           name="topic"

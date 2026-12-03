@@ -58,6 +58,30 @@ export interface ChangePasswordRequest {
   newPassword: string;
 }
 
+export interface ValidateRegistrationFieldsRequest {
+  organizationName?: string;
+  firstName?: string;
+  lastName?: string;
+  email?: string;
+  phone?: string | null;
+  password?: string;
+  passwordConfirmation?: string;
+  termsAccepted?: boolean;
+}
+
+export interface ValidateRegistrationFieldsResponse {
+  valid: boolean;
+}
+
+export interface ChangeEmailRequest {
+  newEmail: string;
+  currentPassword: string;
+}
+
+export interface VerifyEmailRequest {
+  token: string;
+}
+
 export interface ApiMessageResponse {
   message: string;
 }
@@ -84,6 +108,17 @@ export const authApi = baseApi.injectEndpoints({
     checkRegistrationEmail: builder.mutation<{ available: boolean }, { email: string }>({
       query: (body) => ({
         url: 'auth/register/check-email',
+        method: 'POST',
+        body,
+      }),
+    }),
+
+    validateRegistrationFields: builder.mutation<
+      ValidateRegistrationFieldsResponse,
+      ValidateRegistrationFieldsRequest
+    >({
+      query: (body) => ({
+        url: 'auth/register/validate',
         method: 'POST',
         body,
       }),
@@ -176,6 +211,22 @@ export const authApi = baseApi.injectEndpoints({
       }),
     }),
 
+    changeMyEmail: builder.mutation<ApiMessageResponse, ChangeEmailRequest>({
+      query: (body) => ({
+        url: 'users/me/email/change',
+        method: 'POST',
+        body,
+      }),
+    }),
+
+    verifyMyEmail: builder.mutation<ApiMessageResponse, VerifyEmailRequest>({
+      query: (body) => ({
+        url: 'users/me/email/verify',
+        method: 'POST',
+        body,
+      }),
+    }),
+
     deleteMe: builder.mutation<void, void>({
       query: () => ({
         url: 'users/me',
@@ -204,9 +255,12 @@ export const {
   useDeleteMeMutation,
   useLoginMutation,
   useCheckRegistrationEmailMutation,
+  useValidateRegistrationFieldsMutation,
   useRegisterMutation,
   useForgotPasswordMutation,
   useResetPasswordMutation,
+  useChangeMyEmailMutation,
+  useVerifyMyEmailMutation,
   useLazyGetMeQuery,
   useRefreshTokenMutation,
   useLogoutMutation,

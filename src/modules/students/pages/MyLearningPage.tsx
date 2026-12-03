@@ -1,14 +1,41 @@
-import { Alert, Button, Card, Descriptions, Empty, Flex, Skeleton, Typography } from 'antd';
+import { Link } from 'react-router-dom';
+import { Alert, Button, Card, Descriptions, Flex, Skeleton, Typography } from 'antd';
+import { CourseProgressPanel } from '@/modules/courses/components/CourseProgressPanel';
 import { StudentCardHeader } from '@/modules/students/components/StudentCardHeader';
 import { TRAINING_STATUS_LABELS, TRANSMISSION_LABELS } from '@/modules/students/constants';
+import {
+  useGetCourseProgressQuery,
+  useGetCurrentCourseQuery,
+} from '@/store/api/endpoints/coursesApi';
 import { useGetStudentDashboardQuery } from '@/store/api/endpoints/dashboardApi';
-import { useGetMyStudentProfileQuery } from '@/store/api/endpoints/studentsApi';
+import {
+  resolveStudentGroupId,
+  useGetMyStudentProfileQuery,
+} from '@/store/api/endpoints/studentsApi';
 
 const { Text, Title } = Typography;
 
 export const MyLearningPage = () => {
-  const { data: card, isLoading, isError, refetch } = useGetMyStudentProfileQuery();
-  const { data: dashboard } = useGetStudentDashboardQuery();
+  const { data: card, isLoading, isError, refetch } = useGetMyStudentProfileQuery(undefined, {
+    refetchOnMountOrArgChange: true,
+  });
+  const { data: dashboard } = useGetStudentDashboardQuery(undefined, {
+    refetchOnMountOrArgChange: true,
+  });
+  const profile = card?.student;
+  const groupId =
+    resolveStudentGroupId(profile) ?? dashboard?.groups[0]?.id ?? undefined;
+  const {
+    data: currentCourse,
+    isLoading: courseLoading,
+  } = useGetCurrentCourseQuery(undefined, { skip: !groupId });
+  const courseId = (currentCourse as { id?: string } | undefined)?.id ?? '';
+  const courseName = (currentCourse as { name?: string } | undefined)?.name ?? null;
+  const {
+    data: progress,
+    isLoading: progressLoading,
+    isError: progressError,
+  } = useGetCourseProgressQuery(courseId, { skip: !courseId });
 
   if (isLoading) {
     return (
@@ -33,9 +60,14 @@ export const MyLearningPage = () => {
     );
   }
 
-  const profile = card.student;
-  const group = dashboard?.groups.find((item) => item.id === profile?.groupId);
+  const group =
+    dashboard?.groups.find((item) => item.id === groupId) ??
+    dashboard?.groups[0] ??
+    (profile?.group?.id
+      ? { id: profile.group.id, name: profile.group.name ?? 'Групу призначено' }
+      : undefined);
   const practiceCar = profile?.car;
+  const hasGroup = Boolean(groupId || group);
 
   return (
     <Flex vertical gap={24}>
@@ -43,7 +75,7 @@ export const MyLearningPage = () => {
         Моє навчання
       </Title>
 
-      {!profile?.groupId ? (
+      {!hasGroup ? (
         <Alert
           type="info"
           showIcon
@@ -57,15 +89,18 @@ export const MyLearningPage = () => {
           <StudentCardHeader card={card} />
           <Descriptions column={1} bordered size="small">
             <Descriptions.Item label="Навчальна група">
-              {group?.name ??
-                (profile?.groupId ? (
-                  'Групу призначено'
-                ) : (
-                  <Text type="secondary">Навчальну групу не призначено</Text>
-                ))}
+              {group?.name ? (
+                group.name
+              ) : hasGroup ? (
+                'Групу призначено'
+              ) : (
+                <Text type="secondary">Навчальну групу не призначено</Text>
+              )}
             </Descriptions.Item>
             <Descriptions.Item label="Статус навчання">
-              {profile ? TRAINING_STATUS_LABELS[profile.trainingStatus] : '—'}
+              {profile?.trainingStatus
+                ? TRAINING_STATUS_LABELS[profile.trainingStatus]
+                : '—'}
             </Descriptions.Item>
             <Descriptions.Item label="Категорія">
               {profile?.category ?? '—'}
@@ -74,8 +109,10 @@ export const MyLearningPage = () => {
               {profile?.transmission ? TRANSMISSION_LABELS[profile.transmission] : '—'}
             </Descriptions.Item>
             <Descriptions.Item label="Інструктор">
-              {profile?.instructorId ? (
-                'Інструктора призначено'
+              {profile?.instructorId || profile?.instructor ? (
+                profile.instructor
+                  ? `${profile.instructor.lastName} ${profile.instructor.firstName}`
+                  : 'Інструктора призначено'
               ) : (
                 <Text type="secondary">Інструктора не призначено</Text>
               )}
@@ -88,7 +125,25 @@ export const MyLearningPage = () => {
               )}
             </Descriptions.Item>
           </Descriptions>
-          <Empty description="Прогрес теорії, тести, відвідуваність і оплати з’являться після підключення цих модулів" />
+
+          <CourseProgressPanel
+            courseName={courseName}
+            progress={progress}
+            isLoading={Boolean(groupId) && (courseLoading || progressLoading)}
+            isError={Boolean(courseId) && progressError}
+            emptyText={
+              hasGroup
+                ? 'Теоретичний курс ще не доступний для вашої групи'
+                : 'Прогрес з’явиться після призначення до групи з курсом'
+            }
+            extra={
+              courseId ? (
+                <Link to="/student/theory">
+                  <Button type="link">Відкрити курс</Button>
+                </Link>
+              ) : null
+            }
+          />
         </Flex>
       </Card>
     </Flex>

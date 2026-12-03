@@ -95,6 +95,10 @@ export const baseApi = createApi({
     'Invitations',
     'Dashboard',
     'Organization',
+    'Group',
+    'Course',
+    'Test',
+    'Notification',
   ],
   endpoints: () => ({}),
 });

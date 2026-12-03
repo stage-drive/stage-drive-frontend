@@ -2,6 +2,11 @@ import type { FC } from 'react';
 import { Avatar, Button, Card, Flex, Space, Tag, Typography, Upload, theme } from 'antd';
 import type { UploadProps } from 'antd';
 import { DeleteOutlined, UploadOutlined, UserOutlined } from '@ant-design/icons';
+import {
+  ACCOUNT_STATUS_COLORS,
+  ACCOUNT_STATUS_LABELS,
+} from '@/modules/students/constants';
+import type { StudentAccountStatus } from '@/store/api/endpoints/studentsApi';
 import type { UserRole } from '@/store/api/types';
 import { resolveMediaUrl } from '@/shared/utils/resolveMediaUrl';
 
@@ -14,13 +19,6 @@ const ROLE_LABEL: Record<UserRole, string> = {
   INSTRUCTOR: 'Інструктор',
   STUDENT: 'Учень',
 };
-
-const STATUS_TAG = {
-  ACTIVE: { color: 'success', label: 'Активний' },
-  INVITED: { color: 'processing', label: 'Запрошений' },
-  BLOCKED: { color: 'error', label: 'Заблокований' },
-  ARCHIVED: { color: 'default', label: 'Архів' },
-} as const;
 
 interface ProfileAvatarProps {
   firstName: string;
@@ -48,7 +46,14 @@ export const ProfileAvatar: FC<ProfileAvatarProps> = ({
   onDelete,
 }) => {
   const { token } = theme.useToken();
-  const accountStatus = status ? STATUS_TAG[status as keyof typeof STATUS_TAG] : undefined;
+  const accountKey = status as StudentAccountStatus | null | undefined;
+  const accountStatus =
+    accountKey && accountKey in ACCOUNT_STATUS_LABELS
+      ? {
+          color: ACCOUNT_STATUS_COLORS[accountKey],
+          label: ACCOUNT_STATUS_LABELS[accountKey],
+        }
+      : undefined;
 
   return (
     <Card

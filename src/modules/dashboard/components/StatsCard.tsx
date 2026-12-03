@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Card, Flex, Statistic, theme } from 'antd';
+import { useThemeMode } from '@/app/ThemeModeProvider';
 
 interface StatsCardProps {
   title: string;
@@ -12,18 +13,27 @@ interface StatsCardProps {
 
 export const StatsCard = ({ title, value, icon, color, precision, suffix }: StatsCardProps) => {
   const { token } = theme.useToken();
+  const { mode } = useThemeMode();
   const accent = color ?? token.colorPrimary;
+  const isLight = mode === 'light';
 
   return (
     <Card
       style={{
         flex: 1,
-        boxShadow:
-          token.colorBgLayout === '#f8f9fb'
-            ? '0 10px 28px rgba(3, 16, 43, 0.14)'
-            : '0 12px 32px rgba(0, 0, 0, 0.42)',
+        overflow: 'hidden',
+        borderColor: isLight ? '#D0D5DD' : '#3D5A86',
+        background: isLight ? '#ffffff' : '#03102B',
+        boxShadow: isLight
+          ? '0 4px 12px rgba(3, 16, 43, 0.08)'
+          : '0 6px 16px rgba(0, 0, 0, 0.32)',
       }}
-      styles={{ body: { padding: 20 } }}
+      styles={{
+        body: {
+          padding: 20,
+          borderLeft: `4px solid ${accent}`,
+        },
+      }}
     >
       <Flex align="center" gap={16}>
         {icon ? (
@@ -33,9 +43,10 @@ export const StatsCard = ({ title, value, icon, color, precision, suffix }: Stat
             style={{
               width: 48,
               height: 48,
-              borderRadius: token.borderRadiusLG,
-              background: accent,
-              color: token.colorWhite,
+              borderRadius: 12,
+              border: `1px solid ${accent}55`,
+              background: `${accent}18`,
+              color: accent,
               fontSize: 22,
               flex: 'none',
             }}

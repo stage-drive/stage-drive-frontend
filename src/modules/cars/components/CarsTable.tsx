@@ -1,9 +1,10 @@
 import { useNavigate } from 'react-router-dom';
-import { Button, Card, Dropdown, Table, Tag, theme } from 'antd';
+import { Button, Card, Dropdown, Flex, Table, Tag, theme } from 'antd';
 import type { TableColumnsType, TableProps } from 'antd';
 import { EditOutlined, EllipsisOutlined, EyeOutlined } from '@ant-design/icons';
 import { CAR_STATUS_COLORS, CAR_STATUS_LABELS } from '@/modules/cars/constants';
 import { TRANSMISSION_LABELS } from '@/modules/students/constants';
+import { useTableSelection } from '@/shared/hooks/useTableSelection';
 import type { CarListItem, CarStatus } from '@/store/api/endpoints/carsApi';
 
 const columns: TableColumnsType<CarListItem> = [
@@ -56,6 +57,7 @@ export const CarsTable = ({
   onEdit,
 }: CarsTableProps) => {
   const navigate = useNavigate();
+  const { rowSelection } = useTableSelection();
   const { token } = theme.useToken();
 
   return (
@@ -65,6 +67,7 @@ export const CarsTable = ({
     >
       <Table<CarListItem>
         rowKey="id"
+        rowSelection={rowSelection}
         columns={[
           ...columns,
           {
@@ -72,26 +75,29 @@ export const CarsTable = ({
             key: 'actions',
             width: 80,
             render: (_value, car) => (
-              <Dropdown
-                trigger={['click']}
-                menu={{
-                  items: [
-                    { key: 'view', icon: <EyeOutlined />, label: 'Переглянути' },
-                    ...(mode === 'manage'
-                      ? [{ key: 'edit', icon: <EditOutlined />, label: 'Редагувати' }]
-                      : []),
-                  ],
-                  onClick: ({ key }) => {
-                    if (key === 'view') navigate(`${cardPathPrefix}/${car.id}`);
-                    if (key === 'edit') onEdit(car);
-                  },
-                }}
-              >
-                <Button
-                  aria-label={`Дії для ${car.plateNumber}`}
-                  icon={<EllipsisOutlined />}
-                />
-              </Dropdown>
+              <Flex justify="end">
+                <Dropdown
+                  trigger={['click']}
+                  menu={{
+                    items: [
+                      { key: 'view', icon: <EyeOutlined />, label: 'Переглянути' },
+                      ...(mode === 'manage'
+                        ? [{ key: 'edit', icon: <EditOutlined />, label: 'Редагувати' }]
+                        : []),
+                    ],
+                    onClick: ({ key }) => {
+                      if (key === 'view') navigate(`${cardPathPrefix}/${car.id}`);
+                      if (key === 'edit') onEdit(car);
+                    },
+                  }}
+                >
+                  <Button
+                    type="text"
+                    aria-label={`Дії для ${car.plateNumber}`}
+                    icon={<EllipsisOutlined />}
+                  />
+                </Dropdown>
+              </Flex>
             ),
           },
         ]}

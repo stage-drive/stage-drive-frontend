@@ -159,6 +159,8 @@ export const invitationsApi = baseApi.injectEndpoints({
       invalidatesTags: (_result, _error, id) => [
         { type: 'Invitations', id },
         { type: 'Invitations', id: 'LIST' },
+        { type: 'User', id: 'LIST' },
+        'User',
         'Dashboard',
       ],
     }),
@@ -171,6 +173,8 @@ export const invitationsApi = baseApi.injectEndpoints({
       invalidatesTags: (_result, _error, id) => [
         { type: 'Invitations', id },
         { type: 'Invitations', id: 'LIST' },
+        { type: 'User', id: 'LIST' },
+        'User',
         'Dashboard',
       ],
     }),

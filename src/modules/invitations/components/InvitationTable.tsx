@@ -2,6 +2,10 @@ import React, { useMemo, useState } from 'react';
 import { Button, Dropdown, Flex, Input, Select, Table, Tag, Tooltip } from 'antd';
 import type { TableColumnsType } from 'antd';
 import { EllipsisOutlined, MailOutlined, StopOutlined } from '@ant-design/icons';
+import {
+  DEFAULT_TABLE_PAGE_SIZE,
+  useTableSelection,
+} from '@/shared/hooks/useTableSelection';
 import type { InvitationItem } from '@/store/api/endpoints/invitationsApi';
 
 const roleLabels: Record<InvitationItem['role'], string> = {
@@ -20,10 +24,10 @@ const statusLabels: Record<InvitationItem['status'], string> = {
 };
 
 const statusColors: Record<InvitationItem['status'], string> = {
-  PENDING: 'processing',
-  ACCEPTED: 'success',
+  PENDING: '#0052FF',
+  ACCEPTED: '#52C41A',
   CANCELLED: 'default',
-  EXPIRED: 'error',
+  EXPIRED: '#f52629',
 };
 
 const deliveryLabels: Record<string, string> = {
@@ -33,9 +37,9 @@ const deliveryLabels: Record<string, string> = {
 };
 
 const deliveryColors: Record<string, string> = {
-  QUEUED: 'processing',
-  SENT: 'success',
-  FAILED: 'error',
+  QUEUED: '#0052FF',
+  SENT: '#52C41A',
+  FAILED: '#f52629',
 };
 
 const roleOptions = (Object.keys(roleLabels) as InvitationItem['role'][]).map((value) => ({
@@ -109,6 +113,7 @@ export const InvitationTable: React.FC<InvitationTableProps> = ({
   onResendInvitation,
   onCancelInvitation,
 }) => {
+  const { rowSelection } = useTableSelection();
   const [search, setSearch] = useState('');
   const [role, setRole] = useState<InvitationItem['role']>();
   const [status, setStatus] = useState<InvitationItem['status']>();
@@ -156,45 +161,50 @@ export const InvitationTable: React.FC<InvitationTableProps> = ({
       </Flex>
       <Table<InvitationItem>
         rowKey="id"
+        rowSelection={rowSelection}
         columns={[
           ...columns,
           {
             title: 'Дії',
             key: 'actions',
+            width: 80,
             render: (_value, invitation) =>
               invitation.status === 'PENDING' ? (
-                <Dropdown
-                  trigger={['click']}
-                  menu={{
-                    items: [
-                      { key: 'resend', icon: <MailOutlined />, label: 'Надіслати повторно' },
-                      {
-                        key: 'cancel',
-                        icon: <StopOutlined />,
-                        label: 'Скасувати запрошення',
-                        danger: true,
-                      },
-                    ],
-                    onClick: ({ key }) => {
-                      if (key === 'resend') {
-                        onResendInvitation(invitation.id);
-                      }
+                <Flex justify="end">
+                  <Dropdown
+                    trigger={['click']}
+                    menu={{
+                      items: [
+                        { key: 'resend', icon: <MailOutlined />, label: 'Надіслати повторно' },
+                        {
+                          key: 'cancel',
+                          icon: <StopOutlined />,
+                          label: 'Скасувати запрошення',
+                          danger: true,
+                        },
+                      ],
+                      onClick: ({ key }) => {
+                        if (key === 'resend') {
+                          onResendInvitation(invitation.id);
+                        }
 
-                      if (key === 'cancel') {
-                        onCancelInvitation(invitation.id);
+                        if (key === 'cancel') {
+                          onCancelInvitation(invitation.id);
+                        }
+                      },
+                    }}
+                  >
+                    <Button
+                      type="text"
+                      aria-label={`Дії для ${invitation.email}`}
+                      icon={<EllipsisOutlined />}
+                      loading={
+                        (isResending && resendingInvitationId === invitation.id) ||
+                        (isCancelling && cancellingInvitationId === invitation.id)
                       }
-                    },
-                  }}
-                >
-                  <Button
-                    aria-label={`Дії для ${invitation.email}`}
-                    icon={<EllipsisOutlined />}
-                    loading={
-                      (isResending && resendingInvitationId === invitation.id) ||
-                      (isCancelling && cancellingInvitationId === invitation.id)
-                    }
-                  />
-                </Dropdown>
+                    />
+                  </Dropdown>
+                </Flex>
               ) : null,
           },
         ]}
@@ -203,6 +213,10 @@ export const InvitationTable: React.FC<InvitationTableProps> = ({
         locale={{ emptyText: hasFilters ? 'Нічого не знайдено' : 'Запрошень поки немає' }}
         style={{ marginTop: 16 }}
         scroll={{ x: 700 }}
+        pagination={{
+          pageSize: DEFAULT_TABLE_PAGE_SIZE,
+          showSizeChanger: false,
+        }}
       />
     </>
   );

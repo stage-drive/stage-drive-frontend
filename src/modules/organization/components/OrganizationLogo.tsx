@@ -1,4 +1,5 @@
 import { Flex, Image, theme } from 'antd';
+import { useThemeMode } from '@/app/ThemeModeProvider';
 import { resolveMediaUrl } from '@/shared/utils/resolveMediaUrl';
 
 interface OrganizationLogoProps {
@@ -9,9 +10,10 @@ interface OrganizationLogoProps {
 
 export const OrganizationLogo = ({ logoUrl, name, size = 48 }: OrganizationLogoProps) => {
   const { token } = theme.useToken();
+  const { mode } = useThemeMode();
   const src = resolveMediaUrl(logoUrl);
   if (!src) return null;
-  const onDarkSurface = token.colorBgLayout !== '#f8f9fb';
+  const onDarkSurface = mode === 'dark';
 
   return (
     <Flex
