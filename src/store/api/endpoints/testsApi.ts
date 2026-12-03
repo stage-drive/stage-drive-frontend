@@ -262,7 +262,7 @@ export interface AttemptsQuery {
   limit?: number;
 }
 
-const cleanParams = (query?: Record<string, unknown>) =>
+const cleanParams = (query?: object) =>
   Object.fromEntries(
     Object.entries(query ?? {}).filter(([, value]) => value !== undefined && value !== ''),
   );

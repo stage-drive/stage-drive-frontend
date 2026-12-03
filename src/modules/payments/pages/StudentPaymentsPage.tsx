@@ -69,7 +69,7 @@ export const StudentPaymentsPage = () => {
             {
               title: 'Статус',
               dataIndex: 'status',
-              render: (status: string) => (
+              render: (status: keyof typeof PAYMENT_STATUS_LABELS) => (
                 <Tag color={PAYMENT_STATUS_COLORS[status]}>
                   {PAYMENT_STATUS_LABELS[status]}
                 </Tag>

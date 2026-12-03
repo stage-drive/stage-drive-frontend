@@ -22,6 +22,8 @@ import {
 import { EllipsisOutlined, PlusOutlined, UploadOutlined } from '@ant-design/icons';
 import type { MenuProps } from 'antd';
 import {
+  COURSE_LESSON_PUBLICATION_COLORS,
+  COURSE_LESSON_PUBLICATION_LABELS,
   COURSE_PUBLICATION_COLORS,
   COURSE_PUBLICATION_LABELS,
   COURSE_STATUS_COLORS,
@@ -94,7 +96,7 @@ export const CourseEditorPage = ({
     isLoading: courseTestsLoading,
     isError: courseTestsError,
   } = useGetTestsQuery(undefined, { skip: !staffCanListTests });
-  const [publishTest, { isLoading: isPublishingTest }] = usePublishTestMutation();
+  const [publishTest] = usePublishTestMutation();
 
   const [sectionOpen, setSectionOpen] = useState(false);
   const [lessonSectionId, setLessonSectionId] = useState<string | null>(null);
@@ -540,8 +542,8 @@ export const CourseEditorPage = ({
                         title={
                           <Flex align="center" gap={8} wrap>
                             <span>Урок: {lesson.title}</span>
-                            <Tag color={COURSE_PUBLICATION_COLORS[publicationStatus]}>
-                              {COURSE_PUBLICATION_LABELS[publicationStatus]}
+                            <Tag color={COURSE_LESSON_PUBLICATION_COLORS[publicationStatus]}>
+                              {COURSE_LESSON_PUBLICATION_LABELS[publicationStatus]}
                             </Tag>
                             {lessonTest && lessonTest.status !== 'ARCHIVED' ? (
                               <Tag color={TEST_STATUS_COLORS[lessonTest.status]}>

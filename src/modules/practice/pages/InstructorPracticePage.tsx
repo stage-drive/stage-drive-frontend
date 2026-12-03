@@ -48,13 +48,14 @@ export const InstructorPracticePage = () => {
   const [confirmLesson, { isLoading: isConfirming }] = useConfirmPracticeLessonMutation();
   const [rejectLesson, { isLoading: isRejecting }] = useRejectPracticeLessonMutation();
 
-  const lessons = useMemo(
-    () =>
-      mergePracticeLessons(historyQuery.data?.items ?? [], upcomingQuery.data?.items ?? [])
-        .filter((item): item is PracticeLesson => item.type === 'PRACTICE')
-        .sort(compareByStart),
-    [historyQuery.data, upcomingQuery.data],
-  );
+  const lessons = useMemo(() => {
+    const onlyPractice = (items: Array<{ type: string }> | undefined) =>
+      (items ?? []).filter((item): item is PracticeLesson => item.type === 'PRACTICE');
+    return mergePracticeLessons(
+      onlyPractice(historyQuery.data?.items),
+      onlyPractice(upcomingQuery.data?.items),
+    ).sort(compareByStart);
+  }, [historyQuery.data, upcomingQuery.data]);
   const timezone = data?.timezone ?? 'Europe/Kyiv';
   const upcoming = lessons.filter((lesson) => lesson.status === 'SCHEDULED');
   const history = lessons

@@ -72,13 +72,14 @@ export const StudentPracticePage = () => {
   const [selectedSlot, setSelectedSlot] = useState<AvailablePracticeSlot | null>(null);
   const [selectedDate, setSelectedDate] = useState<string>();
 
-  const practiceLessons = useMemo(
-    () =>
-      mergePracticeLessons(historyLessons.data?.items ?? [], upcomingLessons.data?.items ?? []).filter(
-        (item): item is PracticeLesson => item.type === 'PRACTICE',
-      ),
-    [historyLessons.data, upcomingLessons.data],
-  );
+  const practiceLessons = useMemo(() => {
+    const onlyPractice = (items: Array<{ type: string }> | undefined) =>
+      (items ?? []).filter((item): item is PracticeLesson => item.type === 'PRACTICE');
+    return mergePracticeLessons(
+      onlyPractice(historyLessons.data?.items),
+      onlyPractice(upcomingLessons.data?.items),
+    );
+  }, [historyLessons.data, upcomingLessons.data]);
   const upcoming = useMemo(
     () => practiceLessons.filter((lesson) => lesson.status === 'SCHEDULED').sort(compareByStart),
     [practiceLessons],

@@ -1,4 +1,5 @@
 import type {
+  CourseLessonPublicationStatus,
   CourseMaterialType,
   CoursePublicationStatus,
   CourseStatus,
@@ -33,5 +34,15 @@ export const COURSE_PUBLICATION_LABELS: Record<CoursePublicationStatus, string> 
 
 export const COURSE_PUBLICATION_COLORS: Record<CoursePublicationStatus, string> =
   PUBLICATION_STATUS_COLORS;
+
+export const COURSE_LESSON_PUBLICATION_LABELS: Record<CourseLessonPublicationStatus, string> = {
+  ...PUBLICATION_STATUS_LABELS,
+  ARCHIVED: LIFECYCLE_STATUS_LABELS.ARCHIVED,
+};
+
+export const COURSE_LESSON_PUBLICATION_COLORS: Record<CourseLessonPublicationStatus, string> = {
+  ...PUBLICATION_STATUS_COLORS,
+  ARCHIVED: LIFECYCLE_STATUS_COLORS.ARCHIVED,
+};
 
 export { STATUS_COLOR };
