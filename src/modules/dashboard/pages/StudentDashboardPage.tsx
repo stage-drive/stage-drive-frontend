@@ -1,21 +1,30 @@
 import { Alert, Button, Flex, Row, Typography } from 'antd';
 import { BookOutlined, CalendarOutlined } from '@ant-design/icons';
+import { DashboardBarChart } from '@/modules/dashboard/components/DashboardBarChart';
 import { DashboardCol } from '@/modules/dashboard/components/DashboardCol';
+import { DashboardDonutChart } from '@/modules/dashboard/components/DashboardDonutChart';
+import { DashboardHero } from '@/modules/dashboard/components/DashboardHero';
 import { DashboardPageSkeleton } from '@/modules/dashboard/components/DashboardPageSkeleton';
 import { DashboardRecord, DashboardRecordList } from '@/modules/dashboard/components/DashboardRecord';
 import { DashboardWidget } from '@/modules/dashboard/components/DashboardWidget';
 import { GroupStatusTag } from '@/modules/dashboard/components/GroupStatusTag';
 import { StatsCard } from '@/modules/dashboard/components/StatsCard';
 import { formatLessonTime } from '@/modules/dashboard/components/formatLessonTime';
-import { OrganizationLogo } from '@/modules/organization/components/OrganizationLogo';
 import { useGetStudentDashboardQuery } from '@/store/api/endpoints/dashboardApi';
-import { useGetMyStudentProfileQuery } from '@/store/api/endpoints/studentsApi';
+import {
+  resolveStudentGroupId,
+  useGetMyStudentProfileQuery,
+} from '@/store/api/endpoints/studentsApi';
 
-const { Title, Text } = Typography;
+const { Text } = Typography;
 
 export const StudentDashboardPage = () => {
-  const { data, isLoading, isError, refetch } = useGetStudentDashboardQuery();
-  const { data: profileCard } = useGetMyStudentProfileQuery();
+  const { data, isLoading, isError, refetch } = useGetStudentDashboardQuery(undefined, {
+    refetchOnMountOrArgChange: true,
+  });
+  const { data: profileCard } = useGetMyStudentProfileQuery(undefined, {
+    refetchOnMountOrArgChange: true,
+  });
 
   if (isLoading) return <DashboardPageSkeleton cards={2} />;
 
@@ -34,19 +43,19 @@ export const StudentDashboardPage = () => {
     );
   }
 
+  const hasGroup =
+    Boolean(resolveStudentGroupId(profileCard?.student)) || data.groups.length > 0;
+
   return (
     <Flex vertical gap={24}>
-      <Flex align="center" gap={16}>
-        <OrganizationLogo logoUrl={data.organization.logoUrl} name={data.organization.name} />
-        <Flex vertical gap={4}>
-          <Title level={3} style={{ margin: 0 }}>
-            Доброго дня, {data.student.firstName}!
-          </Title>
-          <Text type="secondary">Вітаємо, у автошколі {data.organization.name}</Text>
-        </Flex>
-      </Flex>
+      <DashboardHero
+        title={`Доброго дня, ${data.student.firstName}!`}
+        subtitle={`Вітаємо в автошколі ${data.organization.name}`}
+        logoUrl={data.organization.logoUrl}
+        organizationName={data.organization.name}
+      />
 
-      {profileCard?.student && !profileCard.student.groupId ? (
+      {!hasGroup ? (
         <Alert
           type="info"
           showIcon
@@ -71,6 +80,44 @@ export const StudentDashboardPage = () => {
             icon={<CalendarOutlined />}
             color="#FAAD14"
           />
+        </DashboardCol>
+      </Row>
+
+      <Row gutter={[16, 16]}>
+        <DashboardCol xs={24} md={12}>
+          <DashboardWidget title="Мій прогрес навчання">
+            <DashboardDonutChart
+              centerLabel="Заняття"
+              size={160}
+              items={[
+                {
+                  label: 'Заплановані',
+                  value: data.stats.upcomingLessonsTotal,
+                  color: '#FAAD14',
+                },
+                {
+                  label: 'Групи',
+                  value: data.stats.groupsTotal,
+                  color: '#0052FF',
+                },
+              ]}
+            />
+          </DashboardWidget>
+        </DashboardCol>
+        <DashboardCol xs={24} md={12}>
+          <DashboardWidget title="Короткий огляд">
+            <DashboardBarChart
+              height={160}
+              items={[
+                { label: 'Групи', value: data.stats.groupsTotal, color: '#0052FF' },
+                {
+                  label: 'Заняття',
+                  value: data.stats.upcomingLessonsTotal,
+                  color: '#FAAD14',
+                },
+              ]}
+            />
+          </DashboardWidget>
         </DashboardCol>
       </Row>
 

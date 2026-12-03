@@ -53,6 +53,12 @@ const adminMenuItems: AppNavItem[] = [
     description: 'Розклад занять автошколи',
   },
   {
+    key: '/admin/instructor-schedule',
+    icon: <CalendarOutlined />,
+    label: 'Графік інструкторів',
+    description: 'Робочі години та недоступність',
+  },
+  {
     key: '/admin/theory',
     icon: <BookOutlined />,
     label: 'Теоретичний курс',
@@ -65,10 +71,10 @@ const adminMenuItems: AppNavItem[] = [
     description: 'Практичні заняття з водіння',
   },
   {
-    key: '/admin/topics',
+    key: '/admin/tests',
     icon: <GroupOutlined />,
-    label: 'Теми',
-    description: 'Теми навчальної програми',
+    label: 'Тести',
+    description: 'Тести до теоретичних уроків',
   },
   {
     key: '/admin/payments',

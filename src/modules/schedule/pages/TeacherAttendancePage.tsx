@@ -1,0 +1,334 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import {
+  Alert,
+  App,
+  Breadcrumb,
+  Button,
+  Card,
+  Flex,
+  Radio,
+  Select,
+  Skeleton,
+  Table,
+  Tag,
+  Typography,
+} from 'antd';
+import { formatLessonTime } from '@/modules/dashboard/components/formatLessonTime';
+import { LESSON_STATUS_LABELS } from '@/modules/practice/constants';
+import {
+  DEFAULT_TABLE_PAGE_SIZE,
+  useTableSelection,
+} from '@/shared/hooks/useTableSelection';
+import { getApiErrorMessage } from '@/shared/utils/apiError';
+import {
+  useGetMyLessonsQuery,
+  useGetTheoryAttendanceQuery,
+  useUpdateTheoryAttendanceMutation,
+  type AttendanceStatus,
+  type LessonAttendanceStudent,
+  type TheoryLesson,
+} from '@/store/api/endpoints/lessonsApi';
+
+const { Title, Text } = Typography;
+
+type JournalMark = Extract<AttendanceStatus, 'PRESENT' | 'ABSENT'>;
+
+const ATTENDANCE_OPTIONS: Array<{ label: string; value: JournalMark }> = [
+  { label: 'Присутній', value: 'PRESENT' },
+  { label: 'Відсутній', value: 'ABSENT' },
+];
+
+const STATUS_COLOR: Record<JournalMark, string> = {
+  PRESENT: 'green',
+  ABSENT: 'red',
+};
+
+const STATUS_LABEL: Record<JournalMark, string> = {
+  PRESENT: 'Присутній',
+  ABSENT: 'Відсутній',
+};
+
+const toJournalMark = (status?: AttendanceStatus | null): JournalMark | undefined =>
+  status === 'PRESENT' || status === 'ABSENT' ? status : undefined;
+
+const attendanceRange = () => {
+  const now = new Date();
+  const from = new Date(now);
+  from.setDate(from.getDate() - 45);
+  const to = new Date(now);
+  to.setDate(to.getDate() + 14);
+  return { from: from.toISOString(), to: to.toISOString() };
+};
+
+export const TeacherAttendancePage = () => {
+  const { lessonId: routeLessonId } = useParams<{ lessonId?: string }>();
+  const navigate = useNavigate();
+  const { message } = App.useApp();
+  const { rowSelection } = useTableSelection();
+  const range = useMemo(() => attendanceRange(), []);
+  const [marks, setMarks] = useState<Record<string, JournalMark | undefined>>({});
+
+  const lessonsQuery = useGetMyLessonsQuery({
+    ...range,
+    type: 'THEORY',
+    includeCancelled: false,
+  });
+  const timeZone = lessonsQuery.data?.timezone ?? 'Europe/Kyiv';
+  const lessons = useMemo(
+    () =>
+      (lessonsQuery.data?.items ?? [])
+        .filter((item): item is TheoryLesson => item.type === 'THEORY')
+        .slice()
+        .sort(
+          (left, right) =>
+            new Date(right.scheduledAt).getTime() - new Date(left.scheduledAt).getTime(),
+        ),
+    [lessonsQuery.data],
+  );
+
+  const lessonId = routeLessonId || lessons[0]?.id;
+
+  useEffect(() => {
+    if (!routeLessonId && lessons[0]) {
+      navigate(`/teacher/attendance/${lessons[0].id}`, { replace: true });
+    }
+  }, [routeLessonId, lessons, navigate]);
+
+  const selectedLesson = lessons.find((lesson) => lesson.id === lessonId);
+  const attendanceQuery = useGetTheoryAttendanceQuery(lessonId ?? '', {
+    skip: !lessonId,
+  });
+  const [updateAttendance, { isLoading: isSaving }] = useUpdateTheoryAttendanceMutation();
+
+  const students = attendanceQuery.data?.students ?? [];
+  const activeStudents = students.filter((student) => student.enrollmentStatus === 'ACTIVE');
+  const editable = Boolean(attendanceQuery.data?.editable);
+
+  useEffect(() => {
+    if (!attendanceQuery.data) return;
+    setMarks(
+      Object.fromEntries(
+        attendanceQuery.data.students.map((student) => [
+          student.id,
+          toJournalMark(student.attendance?.status),
+        ]),
+      ),
+    );
+  }, [attendanceQuery.data]);
+
+  const missing = activeStudents.filter(
+    (student) => marks[student.id] !== 'PRESENT' && marks[student.id] !== 'ABSENT',
+  );
+
+  const onSelectLesson = (id: string) => {
+    navigate(`/teacher/attendance/${id}`);
+  };
+
+  const onSave = async () => {
+    if (!lessonId) return;
+    if (missing.length > 0) {
+      message.warning('Оберіть «Присутній» або «Відсутній» для кожного активного студента');
+      return;
+    }
+    try {
+      await updateAttendance({
+        id: lessonId,
+        body: {
+          records: activeStudents.map((student) => ({
+            studentId: student.id,
+            status: marks[student.id] as JournalMark,
+          })),
+        },
+      }).unwrap();
+      message.success('Відвідуваність збережено');
+    } catch (error: unknown) {
+      message.error(getApiErrorMessage(error, 'Не вдалося зберегти відвідуваність'));
+    }
+  };
+
+  if (lessonsQuery.isLoading && !lessonsQuery.data) {
+    return (
+      <Card>
+        <Skeleton active paragraph={{ rows: 8 }} />
+      </Card>
+    );
+  }
+
+  if (lessonsQuery.isError) {
+    return (
+      <Alert
+        type="error"
+        showIcon
+        title="Не вдалося завантажити заняття"
+        action={
+          <Button type="link" size="small" onClick={() => void lessonsQuery.refetch()}>
+            Спробувати ще
+          </Button>
+        }
+      />
+    );
+  }
+
+  return (
+    <Flex vertical gap={16}>
+      <Breadcrumb
+        items={[
+          { title: <Link to="/teacher/schedule">Мій розклад</Link> },
+          { title: 'Журнал відвідуваності' },
+        ]}
+      />
+
+      <Flex align="center" justify="space-between" gap={12} wrap>
+        <Flex vertical gap={4}>
+          <Title level={3} style={{ margin: 0 }}>
+            Журнал відвідуваності
+          </Title>
+          <Text type="secondary">
+            Оберіть теоретичне заняття і відмітьте студентів у таблиці.
+          </Text>
+        </Flex>
+        <Button
+          type="primary"
+          loading={isSaving}
+          disabled={!lessonId || !editable || missing.length > 0 || activeStudents.length === 0}
+          onClick={() => void onSave()}
+        >
+          Зберегти
+        </Button>
+      </Flex>
+
+      <Card>
+        <Flex vertical gap={12}>
+          <Select
+            showSearch
+            optionFilterProp="label"
+            placeholder="Оберіть заняття"
+            style={{ maxWidth: 560, width: '100%' }}
+            value={lessonId}
+            loading={lessonsQuery.isFetching}
+            options={lessons.map((lesson) => ({
+              value: lesson.id,
+              label: `${formatLessonTime(lesson.scheduledAt, timeZone)} · ${lesson.group.name} · ${lesson.topic}`,
+            }))}
+            onChange={onSelectLesson}
+          />
+          {selectedLesson ? (
+            <Flex gap={8} wrap>
+              <Tag>{selectedLesson.group.name}</Tag>
+              <Tag>{LESSON_STATUS_LABELS[selectedLesson.status]}</Tag>
+              <Text type="secondary">{selectedLesson.topic}</Text>
+            </Flex>
+          ) : null}
+        </Flex>
+      </Card>
+
+      {!lessonId ? (
+        <Alert type="info" showIcon title="Немає теоретичних занять для журналу" />
+      ) : attendanceQuery.isLoading ? (
+        <Card>
+          <Skeleton active paragraph={{ rows: 6 }} />
+        </Card>
+      ) : attendanceQuery.isError ? (
+        <Alert
+          type="error"
+          showIcon
+          title="Не вдалося завантажити журнал"
+          action={
+            <Button type="link" size="small" onClick={() => void attendanceQuery.refetch()}>
+              Спробувати ще
+            </Button>
+          }
+        />
+      ) : (
+        <Card>
+          {!editable ? (
+            <Alert
+              type="info"
+              showIcon
+              title="Це заняття вже не можна редагувати"
+              style={{ marginBottom: 16 }}
+            />
+          ) : null}
+          {missing.length > 0 && editable ? (
+            <Alert
+              type="warning"
+              showIcon
+              title={`Не відмічено: ${missing.length}`}
+              style={{ marginBottom: 16 }}
+            />
+          ) : null}
+          <Table<LessonAttendanceStudent>
+            rowKey="id"
+            rowSelection={rowSelection}
+            pagination={{
+              pageSize: DEFAULT_TABLE_PAGE_SIZE,
+              showSizeChanger: false,
+            }}
+            dataSource={students}
+            locale={{ emptyText: 'У групі немає студентів' }}
+            columns={[
+              {
+                title: 'Студент',
+                key: 'name',
+                render: (_, row) => (
+                  <Text>
+                    {row.lastName} {row.firstName}
+                  </Text>
+                ),
+              },
+              {
+                title: 'Група',
+                key: 'group',
+                width: 160,
+                render: () => selectedLesson?.group.name ?? attendanceQuery.data?.lesson.group.name ?? '—',
+              },
+              {
+                title: 'Статус у групі',
+                dataIndex: 'enrollmentStatus',
+                width: 140,
+                render: (value: LessonAttendanceStudent['enrollmentStatus']) =>
+                  value === 'ACTIVE' ? (
+                    <Tag color="blue">Активний</Tag>
+                  ) : (
+                    <Tag>{value ?? '—'}</Tag>
+                  ),
+              },
+              {
+                title: 'Відмітка',
+                key: 'mark',
+                width: 280,
+                render: (_, row) => {
+                  const current = marks[row.id];
+                  const canEdit = editable && row.enrollmentStatus === 'ACTIVE';
+                  if (!canEdit) {
+                    return current ? (
+                      <Tag color={STATUS_COLOR[current]}>{STATUS_LABEL[current]}</Tag>
+                    ) : (
+                      <Text type="secondary">—</Text>
+                    );
+                  }
+                  return (
+                    <Radio.Group
+                      optionType="button"
+                      buttonStyle="solid"
+                      size="small"
+                      value={current}
+                      options={ATTENDANCE_OPTIONS}
+                      onChange={(event) =>
+                        setMarks((prev) => ({
+                          ...prev,
+                          [row.id]: event.target.value as JournalMark,
+                        }))
+                      }
+                    />
+                  );
+                },
+              },
+            ]}
+          />
+        </Card>
+      )}
+    </Flex>
+  );
+};

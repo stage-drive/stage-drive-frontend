@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ConfigProvider } from 'antd';
-import { getAntdTheme, type ThemeMode } from '@/styles/antdTheme';
+import { getAntdTheme, layoutChrome, type ThemeMode } from '@/styles/antdTheme';
 
 const STORAGE_KEY = 'theme-mode';
 
@@ -19,8 +19,20 @@ const readThemeMode = (): ThemeMode => {
   }
 };
 
+const applyDocumentTheme = (mode: ThemeMode) => {
+  if (typeof document === 'undefined') return;
+  const chrome = layoutChrome(mode);
+  document.documentElement.style.colorScheme = mode;
+  document.documentElement.dataset.theme = mode;
+  document.body.style.margin = '0';
+  document.body.style.minHeight = '100vh';
+  document.body.style.background = chrome.bodyBg;
+};
+
 export const ThemeModeProvider = ({ children }: { children: ReactNode }) => {
   const [mode, setMode] = useState<ThemeMode>(readThemeMode);
+
+  applyDocumentTheme(mode);
 
   useEffect(() => {
     try {
@@ -28,7 +40,6 @@ export const ThemeModeProvider = ({ children }: { children: ReactNode }) => {
     } catch {
       // Theme still applies for this visit when storage is blocked.
     }
-    document.documentElement.style.colorScheme = mode;
   }, [mode]);
 
   const value = useMemo<ThemeModeContextValue>(

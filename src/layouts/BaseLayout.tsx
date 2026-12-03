@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import {
   Avatar,
-  Badge,
   Flex,
   Image,
   Layout,
@@ -16,7 +15,6 @@ import {
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { useDispatch } from 'react-redux';
 import {
-  BellOutlined,
   UserOutlined,
   DoubleLeftOutlined,
   DoubleRightOutlined,
@@ -24,10 +22,12 @@ import {
   SunOutlined,
 } from '@ant-design/icons';
 import { useThemeMode } from '@/app/ThemeModeProvider';
+import { NotificationsDropdown } from '@/modules/notifications/components/NotificationsDropdown';
 import { resolveMediaUrl } from '@/shared/utils/resolveMediaUrl';
 import { useGetMeQuery } from '@/store/api/endpoints/authApi';
 import type { UserRole } from '@/store/api/types';
 import { baseApi } from '@/store/api/baseApi';
+import { layoutChrome } from '@/styles/antdTheme';
 import logoIcon from '@/assets/icons/logoIcon.svg';
 import logoFull from '@/assets/icons/logofull.png';
 import type { AppNavItem } from '@/layouts/types';
@@ -87,8 +87,9 @@ export const BaseLayout: React.FC<BaseLayoutProps> = ({
     : undefined;
 
   const {
-    token: { colorBgContainer, colorBgLayout, borderRadiusLG },
+    token: { borderRadiusLG, colorPrimary },
   } = theme.useToken();
+  const chrome = layoutChrome(mode);
 
   const handleMenuClick: MenuProps['onClick'] = ({ key }) => {
     if (key === 'logout') {
@@ -103,22 +104,27 @@ export const BaseLayout: React.FC<BaseLayoutProps> = ({
   };
 
   return (
-    <Layout style={{ minHeight: '100vh' }}>
+    <Layout style={{ minHeight: '100vh', background: chrome.shellBg }}>
       <Sider
         collapsible
         collapsed={collapsed}
         onCollapse={(value) => setCollapsed(value)}
         trigger={null}
+        width={248}
         styles={{
-          root: { overflow: 'visible', zIndex: 3 },
+          root: {
+            overflow: 'visible',
+            zIndex: 3,
+            borderRight: chrome.siderBorder,
+            boxShadow: chrome.siderShadow,
+          },
           body: { display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 },
         }}
       >
         <Flex vertical style={{ position: 'relative', flex: 1, minHeight: 0 }}>
           <Button
-            type="default"
+            type="primary"
             shape="circle"
-            className="sider-toggle"
             aria-label={collapsed ? 'Розгорнути меню' : 'Згорнути меню'}
             icon={collapsed ? <DoubleRightOutlined /> : <DoubleLeftOutlined />}
             onClick={() => setCollapsed((value) => !value)}
@@ -130,10 +136,10 @@ export const BaseLayout: React.FC<BaseLayoutProps> = ({
               width: 28,
               height: 28,
               minWidth: 28,
-              background: '#0052FF',
+              background: colorPrimary,
               color: '#fff',
               border: '2px solid #fff',
-              boxShadow: '0 2px 8px rgba(3, 16, 43, 0.28)',
+              boxShadow: '0 4px 14px rgba(0, 82, 255, 0.45)',
             }}
           />
           <Flex
@@ -181,19 +187,18 @@ export const BaseLayout: React.FC<BaseLayoutProps> = ({
         </Flex>
       </Sider>
 
-      <Layout>
+      <Layout style={{ background: 'transparent' }}>
         <Header
           style={{
-            padding: '0 24px',
-            background: mode === 'dark' ? '#03102B' : colorBgContainer,
+            margin: '12px 16px 0',
+            padding: '0 20px',
+            height: 64,
+            borderRadius: 16,
+            background: chrome.headerBg,
             position: 'relative',
             zIndex: 2,
-            boxShadow:
-              mode === 'dark'
-                ? '0 8px 24px rgba(0, 0, 0, 0.45)'
-                : '0 10px 28px rgba(3, 16, 43, 0.14)',
-            borderBottom: mode === 'dark' ? '1px solid rgba(255, 255, 255, 0.08)' : undefined,
-            clipPath: 'inset(0 0 -40px 0)',
+            boxShadow: chrome.headerShadow,
+            border: `1px solid ${chrome.headerBorder}`,
             display: 'flex',
             alignItems: 'center',
             lineHeight: 'normal',
@@ -221,23 +226,19 @@ export const BaseLayout: React.FC<BaseLayoutProps> = ({
                   aria-label={mode === 'dark' ? 'Увімкнути світлу тему' : 'Увімкнути темну тему'}
                 />
               </Flex>
-              <Button
-                type="text"
-                shape="circle"
-                onClick={() => navigate(notificationsPath)}
-                aria-label="Сповіщення: 1 непрочитане"
-                icon={
-                  <Badge count={1} size="small">
-                    <BellOutlined style={{ fontSize: 18 }} />
-                  </Badge>
-                }
-              />
+              <NotificationsDropdown role={user?.role} centerPath={notificationsPath} />
 
               <Button
                 type="text"
-                className="header-profile"
                 onClick={() => navigate(profilePath)}
                 aria-label={profileName ? `${profileName}, ${profileRole}` : 'Профіль'}
+                style={{
+                  height: 44,
+                  padding: '0 8px',
+                  lineHeight: 1.2,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                }}
               >
                 <Flex align="center" gap={10}>
                   <Avatar
@@ -245,6 +246,7 @@ export const BaseLayout: React.FC<BaseLayoutProps> = ({
                     size={40}
                     src={resolveMediaUrl(user?.avatarUrl)}
                     icon={<UserOutlined />}
+                    style={{ flex: 'none' }}
                   />
                   <Flex vertical justify="center" style={{ maxWidth: 180, lineHeight: 1.2 }}>
                     <Text strong ellipsis style={{ fontSize: 14, lineHeight: '18px' }}>
@@ -262,11 +264,13 @@ export const BaseLayout: React.FC<BaseLayoutProps> = ({
 
         <Content
           style={{
-            margin: '24px 16px',
+            margin: 16,
             padding: 24,
             minHeight: 280,
-            background: colorBgLayout,
-            borderRadius: borderRadiusLG,
+            background: chrome.contentBg,
+            border: `1px solid ${chrome.contentBorder}`,
+            boxShadow: chrome.contentShadow,
+            borderRadius: Math.max(borderRadiusLG, 16),
           }}
         >
           <Outlet />

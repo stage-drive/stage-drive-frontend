@@ -44,6 +44,12 @@ export const TRANSMISSION_LABELS: Record<StudentTransmission, string> = {
   AUTOMATIC: 'Автомат',
 };
 
+/** Короткі підписи КПП як у макеті (МКПП / АКПП). */
+export const TRANSMISSION_SHORT_LABELS: Record<StudentTransmission, string> = {
+  MANUAL: 'МКПП',
+  AUTOMATIC: 'АКПП',
+};
+
 export const ACCOUNT_STATUS_LABELS: Record<StudentAccountStatus, string> = {
   INVITED: 'Запрошений',
   ACTIVE: 'Активний',
@@ -51,27 +57,37 @@ export const ACCOUNT_STATUS_LABELS: Record<StudentAccountStatus, string> = {
   ARCHIVED: 'Архів',
 };
 
+export {
+  PAYMENT_STATUS_COLORS,
+  PAYMENT_STATUS_LABELS,
+} from '@/modules/payments/constants';
+
 export const TRAINING_STATUS_LABELS: Record<TrainingStatus, string> = {
-  INVITED: 'Запрошений',
-  ACTIVE: 'Навчається',
+  NEW: 'Очікує доступу',
+  ACTIVE: 'Теорія',
+  THEORY_COMPLETED: 'Теорію завершено',
   PRACTICE: 'Практика',
+  EXAM: 'Іспит',
   GRADUATED: 'Випущений',
   DROPPED: 'Відрахований',
   ARCHIVED: 'Архів',
 };
 
 export const ACCOUNT_STATUS_COLORS: Record<StudentAccountStatus, string> = {
-  INVITED: 'blue',
-  ACTIVE: 'green',
-  BLOCKED: 'orange',
+  INVITED: 'gold',
+  ACTIVE: 'blue',
+  BLOCKED: 'red',
   ARCHIVED: 'default',
 };
 
 export const TRAINING_STATUS_COLORS: Record<TrainingStatus, string> = {
-  INVITED: 'blue',
-  ACTIVE: 'processing',
-  PRACTICE: 'cyan',
+  NEW: 'magenta',
+  ACTIVE: 'blue',
+  THEORY_COMPLETED: 'purple',
+  PRACTICE: 'green',
+  EXAM: 'gold',
   GRADUATED: 'success',
   DROPPED: 'warning',
   ARCHIVED: 'default',
 };
+

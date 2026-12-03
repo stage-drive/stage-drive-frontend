@@ -13,6 +13,8 @@ import {
   Tabs,
   Typography,
 } from 'antd';
+import { CourseProgressPanel } from '@/modules/courses/components/CourseProgressPanel';
+import { StudentPaymentsTab } from '@/modules/payments/components/StudentPaymentsTab';
 import { AssignGroupModal } from '@/modules/students/components/AssignGroupModal';
 import { EditStudentModal } from '@/modules/students/components/EditStudentModal';
 import { PracticeAccessModal } from '@/modules/students/components/PracticeAccessModal';
@@ -27,6 +29,7 @@ import {
   formatProfileDate,
   profileDetailsFromCard,
 } from '@/modules/students/utils/studentProfileForm';
+import { useGetStudentCourseProgressQuery } from '@/store/api/endpoints/coursesApi';
 import { useGetGroupStudentsQuery, useGetGroupsQuery } from '@/store/api/endpoints/groupsApi';
 import {
   useArchiveStudentMutation,
@@ -64,6 +67,22 @@ export const StudentCardPage = ({
   const groupId = card?.student?.groupId ?? '';
   const { data: groupsData } = useGetGroupsQuery(undefined, { skip: mode !== 'manage' });
   const { data: roster } = useGetGroupStudentsQuery(groupId, { skip: !groupId });
+  const courseId =
+    roster?.group.course?.id ??
+    groupsData?.groups.find((group) => group.id === groupId)?.course?.id ??
+    '';
+  const courseName =
+    roster?.group.course?.name ??
+    groupsData?.groups.find((group) => group.id === groupId)?.course?.name ??
+    null;
+  const {
+    data: courseProgress,
+    isLoading: progressLoading,
+    isError: progressError,
+  } = useGetStudentCourseProgressQuery(
+    { courseId, studentId: id },
+    { skip: !courseId || !id },
+  );
   const instructorId = card?.student?.instructorId;
   const { data: instructorsData } = useGetOrganizationMembersQuery(
     { role: 'INSTRUCTOR', status: 'ACTIVE', limit: 100 },
@@ -287,7 +306,17 @@ export const StudentCardPage = ({
                           : '—'}
                       </Descriptions.Item>
                     </Descriptions>
-                    <Empty description="Теоретичний курс, тести та відвідуваність з’являться після підключення модулів" />
+                    <CourseProgressPanel
+                      courseName={courseName}
+                      progress={courseProgress}
+                      isLoading={Boolean(courseId) && progressLoading}
+                      isError={Boolean(courseId) && progressError}
+                      emptyText={
+                        profile?.groupId
+                          ? 'Теоретичний курс ще не призначено групі студента'
+                          : 'Спочатку призначте студента до групи з курсом'
+                      }
+                    />
                   </Flex>
                 ),
               },
@@ -324,7 +353,7 @@ export const StudentCardPage = ({
               {
                 key: 'payments',
                 label: 'Оплати',
-                children: <Empty description="Немає даних про оплату" />,
+                children: <StudentPaymentsTab studentId={card.id} mode={mode} />,
               },
             ]}
           />

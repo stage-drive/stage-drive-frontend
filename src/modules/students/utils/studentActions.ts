@@ -1,20 +1,28 @@
-import type { StudentCard, TrainingStatus } from '@/store/api/endpoints/studentsApi';
+import {
+  resolveStudentGroupId,
+  type StudentCard,
+  type TrainingStatus,
+} from '@/store/api/endpoints/studentsApi';
 
 const blockedGroupStatuses: TrainingStatus[] = ['ARCHIVED', 'DROPPED', 'GRADUATED'];
 
+// Allowed admin transitions from PATCH /students/{id}/status (OpenAPI).
+// THEORY_COMPLETED is system-only; PRACTICE is set via practice-access.
 const trainingStatusTransitions: Record<TrainingStatus, TrainingStatus[]> = {
-  INVITED: ['ACTIVE', 'DROPPED'],
-  ACTIVE: ['GRADUATED', 'DROPPED'],
-  PRACTICE: ['GRADUATED', 'DROPPED'],
-  GRADUATED: [],
-  DROPPED: [],
+  NEW: ['ACTIVE', 'DROPPED', 'ARCHIVED'],
+  ACTIVE: ['DROPPED', 'ARCHIVED'],
+  THEORY_COMPLETED: ['DROPPED', 'ARCHIVED'],
+  PRACTICE: ['EXAM', 'DROPPED', 'ARCHIVED'],
+  EXAM: ['GRADUATED', 'DROPPED', 'ARCHIVED'],
+  GRADUATED: ['ARCHIVED'],
+  DROPPED: ['ARCHIVED'],
   ARCHIVED: [],
 };
 
 export const trainingStatusOptions = (card: StudentCard): TrainingStatus[] => {
   const trainingStatus = card.student?.trainingStatus;
   if (!trainingStatus) return [];
-  return trainingStatusTransitions[trainingStatus];
+  return trainingStatusTransitions[trainingStatus] ?? [];
 };
 
 export const canAssignGroup = (card: StudentCard) => {
@@ -25,7 +33,7 @@ export const canAssignGroup = (card: StudentCard) => {
   if (blockedGroupStatuses.includes(trainingStatus)) {
     return { enabled: false, reason: 'Студента з цим статусом навчання не можна додати до групи' };
   }
-  if (card.student?.groupId) {
+  if (resolveStudentGroupId(card.student)) {
     return { enabled: false, reason: 'Студент уже призначений до навчальної групи' };
   }
   if (card.status !== 'INVITED' && card.status !== 'ACTIVE') {
@@ -42,10 +50,15 @@ export const canGrantPracticeAccess = (card: StudentCard) => {
   if (card.status !== 'ACTIVE') {
     return { enabled: false, reason: 'Доступ до практики доступний лише для активного акаунта' };
   }
-  if (profile.trainingStatus !== 'ACTIVE' && profile.trainingStatus !== 'PRACTICE') {
+  if (
+    profile.trainingStatus !== 'ACTIVE' &&
+    profile.trainingStatus !== 'THEORY_COMPLETED' &&
+    profile.trainingStatus !== 'PRACTICE'
+  ) {
     return {
       enabled: false,
-      reason: 'Допуск до практики доступний для статусів навчання «Навчається» або «Практика»',
+      reason:
+        'Допуск до практики доступний для статусів «Навчається», «Теорію завершено» або «Практика»',
     };
   }
   if (!profile.category || !profile.transmission) {

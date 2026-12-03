@@ -1,15 +1,14 @@
-import { Alert, Button, Flex, Row, Typography } from 'antd';
+import { Alert, Button, Flex, Row } from 'antd';
 import { CalendarOutlined, TeamOutlined } from '@ant-design/icons';
+import { DashboardBarChart } from '@/modules/dashboard/components/DashboardBarChart';
 import { DashboardCol } from '@/modules/dashboard/components/DashboardCol';
+import { DashboardHero } from '@/modules/dashboard/components/DashboardHero';
 import { DashboardPageSkeleton } from '@/modules/dashboard/components/DashboardPageSkeleton';
 import { DashboardRecord, DashboardRecordList } from '@/modules/dashboard/components/DashboardRecord';
 import { DashboardWidget } from '@/modules/dashboard/components/DashboardWidget';
 import { StatsCard } from '@/modules/dashboard/components/StatsCard';
 import { formatLessonTime } from '@/modules/dashboard/components/formatLessonTime';
-import { OrganizationLogo } from '@/modules/organization/components/OrganizationLogo';
 import { useGetInstructorDashboardQuery } from '@/store/api/endpoints/dashboardApi';
-
-const { Title, Text } = Typography;
 
 export const InstructorDashboardPage = () => {
   const { data, isLoading, isError, refetch } = useGetInstructorDashboardQuery();
@@ -33,15 +32,12 @@ export const InstructorDashboardPage = () => {
 
   return (
     <Flex vertical gap={24}>
-      <Flex align="center" gap={16}>
-        <OrganizationLogo logoUrl={data.organization.logoUrl} name={data.organization.name} />
-        <Flex vertical gap={4}>
-          <Title level={3} style={{ margin: 0 }}>
-            Доброго дня, {data.instructor.firstName}!
-          </Title>
-          <Text type="secondary">{data.organization.name}</Text>
-        </Flex>
-      </Flex>
+      <DashboardHero
+        title={`Доброго дня, ${data.instructor.firstName}!`}
+        subtitle={data.organization.name}
+        logoUrl={data.organization.logoUrl}
+        organizationName={data.organization.name}
+      />
 
       <Row gutter={[16, 16]}>
         <DashboardCol xs={24} sm={12}>
@@ -61,6 +57,16 @@ export const InstructorDashboardPage = () => {
           />
         </DashboardCol>
       </Row>
+
+      <DashboardWidget title="Огляд практики">
+        <DashboardBarChart
+          height={160}
+          items={[
+            { label: 'Студенти', value: data.stats.studentsTotal, color: '#0052FF' },
+            { label: 'Заняття', value: data.stats.upcomingLessonsTotal, color: '#FAAD14' },
+          ]}
+        />
+      </DashboardWidget>
 
       <DashboardWidget title="Найближчі практичні заняття">
         <DashboardRecordList

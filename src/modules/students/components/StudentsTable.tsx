@@ -1,48 +1,106 @@
-import { useState, type Key } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Button, Card, Dropdown, Table, Tag, theme } from 'antd';
+import { Button, Card, Dropdown, Flex, Table, Tag, theme, Typography } from 'antd';
 import type { TableColumnsType, TableProps } from 'antd';
 import { DeleteOutlined, EditOutlined, EllipsisOutlined, EyeOutlined } from '@ant-design/icons';
-import { formatUkrainianPhone } from '@/shared/utils/ukrainianPhone';
-import type { StudentAccountStatus, StudentListItem } from '@/store/api/endpoints/studentsApi';
+import { useTableSelection } from '@/shared/hooks/useTableSelection';
+import type {
+  StudentListItem,
+  StudentPaymentStatus,
+  TrainingStatus,
+} from '@/store/api/endpoints/studentsApi';
 import {
-  ACCOUNT_STATUS_COLORS,
-  ACCOUNT_STATUS_LABELS,
-  TRANSMISSION_LABELS,
+  PAYMENT_STATUS_COLORS,
+  PAYMENT_STATUS_LABELS,
+  TRAINING_STATUS_COLORS,
+  TRAINING_STATUS_LABELS,
+  TRANSMISSION_SHORT_LABELS,
 } from '@/modules/students/constants';
 
+const { Text } = Typography;
+
+const formatHours = (value: number) => {
+  const rounded = Math.round(value * 10) / 10;
+  return Number.isInteger(rounded) ? String(rounded) : String(rounded).replace('.', ',');
+};
+
+const renderLearningProgress = (student: StudentListItem) => {
+  const theory = student.theoryProgress;
+  const practice = student.practiceProgress;
+  if (!theory && !practice) return '—';
+
+  return (
+    <Flex vertical gap={2} style={{ minWidth: 160 }}>
+      {theory ? (
+        <Text style={{ fontSize: 12 }}>
+          теорія → {theory.completedLessonCount} з {theory.totalLessonCount} уроків
+        </Text>
+      ) : null}
+      {practice ? (
+        <Text style={{ fontSize: 12 }}>
+          практика → {formatHours(practice.completedHours)} з {formatHours(practice.requiredHours)}{' '}
+          годин
+        </Text>
+      ) : null}
+    </Flex>
+  );
+};
+
 const columns: TableColumnsType<StudentListItem> = [
-  { title: "Ім'я", dataIndex: 'firstName', key: 'firstName', sorter: true },
-  { title: 'Прізвище', dataIndex: 'lastName', key: 'lastName', sorter: true },
-  { title: 'Email', dataIndex: 'email', key: 'email', sorter: true },
   {
-    title: 'Телефон',
-    dataIndex: 'phone',
-    key: 'phone',
+    title: 'Студенти',
+    key: 'student',
     sorter: true,
-    render: (phone: StudentListItem['phone']) => (phone ? formatUkrainianPhone(phone) : '—'),
-  },
-  {
-    title: 'Категорія',
-    dataIndex: 'category',
-    key: 'category',
-    render: (category: StudentListItem['category']) => category ?? '—',
-  },
-  {
-    title: 'Коробка передач',
-    dataIndex: 'transmission',
-    key: 'transmission',
-    render: (transmission: StudentListItem['transmission']) =>
-      transmission ? TRANSMISSION_LABELS[transmission] : '—',
-  },
-  {
-    title: 'Статус акаунта',
-    dataIndex: 'status',
-    key: 'status',
-    sorter: true,
-    render: (status: StudentAccountStatus) => (
-      <Tag color={ACCOUNT_STATUS_COLORS[status]}>{ACCOUNT_STATUS_LABELS[status]}</Tag>
+    sortDirections: ['ascend', 'descend'],
+    render: (_value, student) => (
+      <Text strong>
+        {student.lastName} {student.firstName}
+      </Text>
     ),
+  },
+  {
+    title: 'Група',
+    key: 'group',
+    render: (_value, student) => student.group?.name ?? '—',
+  },
+  {
+    title: 'Категорія / КПП',
+    key: 'categoryTransmission',
+    render: (_value, student) => {
+      if (!student.category && !student.transmission) return '—';
+      const category = student.category ?? '—';
+      const transmission = student.transmission
+        ? TRANSMISSION_SHORT_LABELS[student.transmission]
+        : '—';
+      return `${category} / ${transmission}`;
+    },
+  },
+  {
+    title: 'Статус',
+    dataIndex: 'trainingStatus',
+    key: 'trainingStatus',
+    render: (status: TrainingStatus | null | undefined) =>
+      status ? (
+        <Tag color={TRAINING_STATUS_COLORS[status]}>{TRAINING_STATUS_LABELS[status]}</Tag>
+      ) : (
+        '—'
+      ),
+  },
+  {
+    title: 'Оплата',
+    dataIndex: 'paymentStatus',
+    key: 'paymentStatus',
+    render: (status: StudentPaymentStatus | null | undefined) =>
+      status ? (
+        <Tag color={PAYMENT_STATUS_COLORS[status]}>{PAYMENT_STATUS_LABELS[status]}</Tag>
+      ) : (
+        '—'
+      ),
+  },
+  {
+    title: 'Прогрес',
+    key: 'progress',
+    width: 220,
+    render: (_value, student) => renderLearningProgress(student),
   },
 ];
 
@@ -74,28 +132,21 @@ export const StudentsTable = ({
   onDelete,
 }: StudentsTableProps) => {
   const navigate = useNavigate();
-  const [selectedRowKeys, setSelectedRowKeys] = useState<Key[]>([]);
+  const { rowSelection } = useTableSelection();
   const { token } = theme.useToken();
 
   return (
     <Card
       styles={{ body: { padding: 0 } }}
       style={{
-        marginTop: 24,
+        marginTop: 0,
         background: token.colorBgContainer,
         overflow: 'hidden',
       }}
     >
       <Table<StudentListItem>
         rowKey="id"
-        rowSelection={
-          mode === 'manage'
-            ? {
-                selectedRowKeys,
-                onChange: setSelectedRowKeys,
-              }
-            : undefined
-        }
+        rowSelection={rowSelection}
         columns={[
           ...columns,
           {
@@ -103,37 +154,40 @@ export const StudentsTable = ({
             key: 'actions',
             width: 80,
             render: (_value, student) => (
-              <Dropdown
-                trigger={['click']}
-                menu={{
-                  items: [
-                    { key: 'view', icon: <EyeOutlined />, label: 'Переглянути' },
-                    ...(mode === 'manage'
-                      ? [
-                          { key: 'edit', icon: <EditOutlined />, label: 'Редагувати' },
-                          {
-                            key: 'archive',
-                            icon: <DeleteOutlined />,
-                            label: 'Архівувати',
-                            danger: true,
-                            disabled: student.status === 'ARCHIVED',
-                          },
-                        ]
-                      : []),
-                  ],
-                  onClick: ({ key }) => {
-                    if (key === 'view') navigate(`${cardPathPrefix}/${student.id}`);
-                    if (key === 'edit') onEdit(student);
-                    if (key === 'archive') onDelete(student);
-                  },
-                }}
-              >
-                <Button
-                  aria-label={`Дії для ${student.lastName} ${student.firstName}`}
-                  icon={<EllipsisOutlined />}
-                  loading={deletingId === student.id}
-                />
-              </Dropdown>
+              <Flex justify="end">
+                <Dropdown
+                  trigger={['click']}
+                  menu={{
+                    items: [
+                      { key: 'view', icon: <EyeOutlined />, label: 'Переглянути' },
+                      ...(mode === 'manage'
+                        ? [
+                            { key: 'edit', icon: <EditOutlined />, label: 'Редагувати' },
+                            {
+                              key: 'archive',
+                              icon: <DeleteOutlined />,
+                              label: 'Архівувати',
+                              danger: true,
+                              disabled: student.status === 'ARCHIVED',
+                            },
+                          ]
+                        : []),
+                    ],
+                    onClick: ({ key }) => {
+                      if (key === 'view') navigate(`${cardPathPrefix}/${student.id}`);
+                      if (key === 'edit') onEdit(student);
+                      if (key === 'archive') onDelete(student);
+                    },
+                  }}
+                >
+                  <Button
+                    type="text"
+                    aria-label={`Дії для ${student.lastName} ${student.firstName}`}
+                    icon={<EllipsisOutlined />}
+                    loading={deletingId === student.id}
+                  />
+                </Dropdown>
+              </Flex>
             ),
           },
         ]}
@@ -141,7 +195,7 @@ export const StudentsTable = ({
         loading={loading}
         onChange={onChange}
         locale={{ emptyText: 'Студентів поки немає' }}
-        scroll={{ x: 800 }}
+        scroll={{ x: 1100 }}
         pagination={{
           current: page,
           pageSize,

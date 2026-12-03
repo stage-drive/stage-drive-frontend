@@ -1,14 +1,13 @@
-import { Alert, Button, Flex, Row, Statistic, Typography } from 'antd';
+import { Alert, Button, Flex, Row } from 'antd';
 import { CarOutlined, SolutionOutlined, TeamOutlined } from '@ant-design/icons';
+import { DashboardBarChart } from '@/modules/dashboard/components/DashboardBarChart';
 import { DashboardCol } from '@/modules/dashboard/components/DashboardCol';
+import { DashboardDonutChart } from '@/modules/dashboard/components/DashboardDonutChart';
+import { DashboardHero } from '@/modules/dashboard/components/DashboardHero';
 import { DashboardPageSkeleton } from '@/modules/dashboard/components/DashboardPageSkeleton';
 import { DashboardWidget } from '@/modules/dashboard/components/DashboardWidget';
-import { MetricList } from '@/modules/dashboard/components/MetricList';
 import { StatsCard } from '@/modules/dashboard/components/StatsCard';
-import { OrganizationLogo } from '@/modules/organization/components/OrganizationLogo';
 import { useGetAdminDashboardQuery } from '@/store/api/endpoints/dashboardApi';
-
-const { Title, Text } = Typography;
 
 export const AdminDashboardPage = () => {
   const { data, isLoading, isError, refetch } = useGetAdminDashboardQuery();
@@ -30,19 +29,14 @@ export const AdminDashboardPage = () => {
     );
   }
 
-  const invitationTotal = data.invitations.pending + data.invitations.expired;
-
   return (
     <Flex vertical gap={24}>
-      <Flex align="center" gap={16}>
-        <OrganizationLogo logoUrl={data.organization.logoUrl} name={data.organization.name} />
-        <Flex vertical gap={4}>
-          <Title level={3} style={{ margin: 0 }}>
-            {data.organization.name}
-          </Title>
-          <Text type="secondary">Операційний огляд автошколи</Text>
-        </Flex>
-      </Flex>
+      <DashboardHero
+        title={data.organization.name}
+        subtitle="Операційний огляд автошколи"
+        logoUrl={data.organization.logoUrl}
+        organizationName={data.organization.name}
+      />
 
       <Row gutter={[16, 16]}>
         <DashboardCol xs={24} sm={12} lg={8}>
@@ -72,34 +66,42 @@ export const AdminDashboardPage = () => {
       </Row>
 
       <Row gutter={[16, 16]}>
-        <DashboardCol xs={24} md={12}>
-          <DashboardWidget title="Статус учасників">
-            <Flex vertical gap={20}>
-              <Statistic title="Всього" value={data.users.total} />
-              <MetricList
-                total={data.users.total}
-                items={[
-                  { label: 'Активні', value: data.users.byStatus.ACTIVE, color: '#52C41A' },
-                  { label: 'Запрошені', value: data.users.byStatus.INVITED, color: '#0052FF' },
-                  { label: 'Заблоковані', value: data.users.byStatus.BLOCKED, color: '#f52629' },
-                  { label: 'Архівні', value: data.users.byStatus.ARCHIVED, color: '#8c8c8c' },
-                ]}
-              />
-            </Flex>
+        <DashboardCol xs={24} lg={14}>
+          <DashboardWidget title="Ролі в автошколі">
+            <DashboardBarChart
+              items={[
+                { label: 'Студенти', value: data.users.byRole.STUDENT, color: '#13C2C2' },
+                { label: 'Викладачі', value: data.users.byRole.TEACHER, color: '#52C41A' },
+                { label: 'Інструктори', value: data.users.byRole.INSTRUCTOR, color: '#FAAD14' },
+              ]}
+            />
           </DashboardWidget>
         </DashboardCol>
-        <DashboardCol xs={24} md={12}>
-          <DashboardWidget title="Запрошення">
-            <MetricList
-              total={invitationTotal}
+        <DashboardCol xs={24} lg={10}>
+          <DashboardWidget title="Статус учасників">
+            <DashboardDonutChart
+              centerLabel="Всього"
               items={[
-                { label: 'Очікують активації', value: data.invitations.pending, color: '#FAAD14' },
-                { label: 'Прострочені', value: data.invitations.expired, color: '#f52629' },
+                { label: 'Активні', value: data.users.byStatus.ACTIVE, color: '#52C41A' },
+                { label: 'Запрошені', value: data.users.byStatus.INVITED, color: '#0052FF' },
+                { label: 'Заблоковані', value: data.users.byStatus.BLOCKED, color: '#f52629' },
+                { label: 'Архівні', value: data.users.byStatus.ARCHIVED, color: '#8c8c8c' },
               ]}
             />
           </DashboardWidget>
         </DashboardCol>
       </Row>
+
+      <DashboardWidget title="Запрошення">
+        <DashboardDonutChart
+          centerLabel="Запрошення"
+          size={160}
+          items={[
+            { label: 'Очікують активації', value: data.invitations.pending, color: '#FAAD14' },
+            { label: 'Прострочені', value: data.invitations.expired, color: '#f52629' },
+          ]}
+        />
+      </DashboardWidget>
     </Flex>
   );
 };

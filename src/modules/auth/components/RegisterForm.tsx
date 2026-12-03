@@ -4,6 +4,7 @@ import { UserOutlined, LockOutlined, MailOutlined, BankOutlined } from '@ant-des
 import {
   useCheckRegistrationEmailMutation,
   useRegisterMutation,
+  useValidateRegistrationFieldsMutation,
   type RegisterRequest,
 } from '@/store/api/endpoints/authApi';
 import { PhoneInput } from '@/shared/components/PhoneInput';
@@ -26,6 +27,7 @@ export const RegisterForm = () => {
 
   const [register, { isLoading }] = useRegisterMutation();
   const [checkEmail] = useCheckRegistrationEmailMutation();
+  const [validateFields] = useValidateRegistrationFieldsMutation();
 
   const onEmailBlur = async () => {
     const email = String(form.getFieldValue('email') ?? '').trim();
@@ -39,6 +41,7 @@ export const RegisterForm = () => {
 
     try {
       await checkEmail({ email }).unwrap();
+      await validateFields({ email }).unwrap();
     } catch (error: unknown) {
       const apiMessage = emailFieldMessage(error);
       if (!apiMessage) return;
@@ -48,6 +51,22 @@ export const RegisterForm = () => {
 
   const onFinish = async (values: RegisterRequest) => {
     try {
+      const validation = await validateFields({
+        organizationName: values.organizationName,
+        firstName: values.firstName,
+        lastName: values.lastName,
+        email: values.email,
+        phone: normalizeUkrainianPhone(values.phone),
+        password: values.password,
+        passwordConfirmation: values.passwordConfirmation,
+        termsAccepted: values.termsAccepted,
+      }).unwrap();
+
+      if (!validation.valid) {
+        message.error('Перевірте поля реєстрації');
+        return;
+      }
+
       const response = await register({
         ...values,
         phone: normalizeUkrainianPhone(values.phone),

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { Card, theme } from 'antd';
+import { Card } from 'antd';
+import { useThemeMode } from '@/app/ThemeModeProvider';
 
 interface DashboardWidgetProps {
   title: string;
@@ -14,7 +15,9 @@ export const DashboardWidget = ({
   children,
   loading = false,
 }: DashboardWidgetProps) => {
-  const { token } = theme.useToken();
+  const { mode } = useThemeMode();
+  const isLight = mode === 'light';
+  const border = isLight ? '#D0D5DD' : '#3D5A86';
 
   return (
     <Card
@@ -24,10 +27,22 @@ export const DashboardWidget = ({
       style={{
         flex: 1,
         width: '100%',
-        boxShadow:
-          token.colorBgLayout === '#f8f9fb'
-            ? '0 10px 28px rgba(3, 16, 43, 0.14)'
-            : '0 12px 32px rgba(0, 0, 0, 0.42)',
+        borderColor: border,
+        background: isLight ? '#ffffff' : '#03102B',
+        boxShadow: isLight
+          ? '0 4px 12px rgba(3, 16, 43, 0.08)'
+          : '0 6px 16px rgba(0, 0, 0, 0.32)',
+      }}
+      styles={{
+        header: {
+          borderBottom: `1px solid ${border}`,
+          minHeight: 52,
+          background: isLight ? '#F8F9FB' : '#1C2840',
+          fontWeight: 600,
+        },
+        body: {
+          paddingTop: 16,
+        },
       }}
     >
       {children}

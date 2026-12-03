@@ -1,37 +1,52 @@
-import { useState } from 'react';
-import { Alert, App, Button, Card, Flex, Skeleton, Typography } from 'antd';
-import { EditTheoryLessonModal } from '@/modules/schedule/components/EditTheoryLessonModal';
-import { RescheduleLessonModal } from '@/modules/schedule/components/RescheduleLessonModal';
-import { readLessonActionError, type LessonActionError } from '@/modules/schedule/utils/lessonErrors';
-import { formatLessonTime } from '@/modules/dashboard/components/formatLessonTime';
+import { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Alert, Button, Card, Flex, Skeleton, Tag, Typography } from 'antd';
+import { ScheduleCalendar, type ScheduleEntry } from '@/modules/schedule/components/ScheduleCalendar';
+import { TheoryLessonContentModal } from '@/modules/schedule/components/TheoryLessonContentModal';
+import { boundsForView, todayKey, type ScheduleViewMode } from '@/modules/schedule/utils/calendarRange';
 import {
-  useRescheduleTheoryLessonMutation,
-  useUpdateTheoryLessonMutation,
-} from '@/store/api/endpoints/lessonsApi';
-import { useGetTeacherDashboardQuery } from '@/store/api/endpoints/dashboardApi';
+  THEORY_FORMAT_COLORS,
+  THEORY_FORMAT_LABELS,
+  theoryLessonFormat,
+} from '@/modules/schedule/utils/theoryFormat';
+import { formatLessonTime } from '@/modules/dashboard/components/formatLessonTime';
+import { LESSON_STATUS_LABELS } from '@/modules/practice/constants';
+import { useGetMyLessonsQuery, type TheoryLesson } from '@/store/api/endpoints/lessonsApi';
 
 const { Text, Title } = Typography;
 
-interface TheoryLessonItem {
-  id: string;
-  topic: string;
-  groupName: string;
-  scheduledAt: string;
-}
-
 export const TeacherSchedulePage = () => {
-  const { message } = App.useApp();
-  const { data, isLoading, isError, refetch } = useGetTeacherDashboardQuery();
-  const [editing, setEditing] = useState<TheoryLessonItem | null>(null);
-  const [moving, setMoving] = useState<TheoryLessonItem | null>(null);
-  const [actionError, setActionError] = useState<LessonActionError | null>(null);
-  const [updateLesson, { isLoading: isSaving }] = useUpdateTheoryLessonMutation();
-  const [rescheduleLesson, { isLoading: isMoving }] = useRescheduleTheoryLessonMutation();
+  const navigate = useNavigate();
+  const [mode, setMode] = useState<ScheduleViewMode>('week');
+  const [cursor, setCursor] = useState(() => todayKey('Europe/Kyiv'));
+  const [selected, setSelected] = useState<TheoryLesson | null>(null);
+  const [contentId, setContentId] = useState<string | null>(null);
+  const bounds = useMemo(() => boundsForView(cursor, mode, 'Europe/Kyiv'), [cursor, mode]);
+  const { data, isLoading, isError, refetch } = useGetMyLessonsQuery({
+    ...bounds,
+    type: 'THEORY',
+    includeCancelled: true,
+  });
+  const timeZone = data?.timezone ?? 'Europe/Kyiv';
+  const lessons = useMemo(
+    () => (data?.items ?? []).filter((item): item is TheoryLesson => item.type === 'THEORY'),
+    [data],
+  );
+  const entries: ScheduleEntry[] = lessons.map((lesson) => ({
+    id: lesson.id,
+    type: 'THEORY',
+    status: lesson.status,
+    title: lesson.topic,
+    meta: lesson.group.name,
+    scheduledAt: lesson.scheduledAt,
+    format: theoryLessonFormat(lesson),
+  }));
+  const selectedFormat = selected ? theoryLessonFormat(selected) : null;
 
-  if (isLoading) {
+  if (isLoading && !data) {
     return (
       <Card>
-        <Skeleton active paragraph={{ rows: 4 }} />
+        <Skeleton active paragraph={{ rows: 6 }} />
       </Card>
     );
   }
@@ -51,80 +66,59 @@ export const TeacherSchedulePage = () => {
     );
   }
 
-  const timezone = data.organization.timezone;
-
   return (
     <Flex vertical gap={16}>
       <Title level={3} style={{ margin: 0 }}>
-        Найближчі теоретичні заняття
+        Мій розклад
       </Title>
-      {data.upcomingLessons.length === 0 ? (
-        <Card>
-          <Text type="secondary">Найближчих занять немає</Text>
-        </Card>
-      ) : (
-        data.upcomingLessons.map((lesson) => (
-          <Card key={lesson.id}>
-            <Flex justify="space-between" gap={16} wrap>
-              <Flex vertical gap={4}>
-                <Text strong>{lesson.groupName}</Text>
-                <Text>{lesson.topic}</Text>
-                <Text type="secondary">{formatLessonTime(lesson.scheduledAt, timezone)}</Text>
-              </Flex>
-              <Flex gap={8}>
-                <Button onClick={() => setEditing(lesson)}>Редагувати</Button>
-                <Button
-                  onClick={() => {
-                    setActionError(null);
-                    setMoving(lesson);
-                  }}
-                >
-                  Перенести
-                </Button>
-              </Flex>
+      <Card>
+        <ScheduleCalendar
+          cursor={cursor}
+          mode={mode}
+          timeZone={timeZone}
+          entries={entries}
+          onCursorChange={setCursor}
+          onModeChange={setMode}
+          onSelect={(id) => setSelected(lessons.find((lesson) => lesson.id === id) ?? null)}
+        />
+      </Card>
+      {selected ? (
+        <Card title={selected.topic}>
+          <Flex vertical gap={4}>
+            <Flex gap={8} wrap align="center">
+              <Text>{selected.group.name}</Text>
+              {selectedFormat ? (
+                <Tag color={THEORY_FORMAT_COLORS[selectedFormat]}>
+                  {THEORY_FORMAT_LABELS[selectedFormat]}
+                </Tag>
+              ) : null}
             </Flex>
-          </Card>
-        ))
-      )}
-
-      <EditTheoryLessonModal
-        open={Boolean(editing)}
-        isSending={isSaving}
-        topic={editing?.topic}
-        onClose={() => setEditing(null)}
-        onSubmit={async (body) => {
-          if (!editing) return;
-          try {
-            await updateLesson({ id: editing.id, body }).unwrap();
-            message.success('Заняття збережено');
-            setEditing(null);
-          } catch (error: unknown) {
-            message.error(readLessonActionError(error, 'Не вдалося зберегти заняття').title);
-          }
-        }}
-      />
-      <RescheduleLessonModal
-        open={Boolean(moving)}
-        isSending={isMoving}
-        timezone={timezone}
-        scheduledAt={moving?.scheduledAt}
-        error={actionError}
-        onClose={() => {
-          setMoving(null);
-          setActionError(null);
-        }}
-        onSubmit={async (body) => {
-          if (!moving) return;
-          try {
-            await rescheduleLesson({ id: moving.id, body }).unwrap();
-            message.success('Заняття перенесено');
-            setMoving(null);
-            setActionError(null);
-          } catch (error: unknown) {
-            setActionError(readLessonActionError(error, 'Не вдалося перенести заняття'));
-          }
-        }}
-      />
+            <Text type="secondary">{formatLessonTime(selected.scheduledAt, timeZone)}</Text>
+            <Text type="secondary">{LESSON_STATUS_LABELS[selected.status]}</Text>
+            {selected.classroom ? (
+              <Text type="secondary">Аудиторія: {selected.classroom}</Text>
+            ) : null}
+            {selected.onlineLink ? (
+              <Text type="secondary">
+                Стрім / запис:{' '}
+                <a href={selected.onlineLink} target="_blank" rel="noreferrer">
+                  {selected.onlineLink}
+                </a>
+              </Text>
+            ) : null}
+          </Flex>
+          <Flex gap={8} wrap style={{ marginTop: 12 }}>
+            <Button onClick={() => setContentId(selected.id)}>Матеріали</Button>
+            <Button
+              type="primary"
+              onClick={() => navigate(`/teacher/attendance/${selected.id}`)}
+            >
+              Журнал відвідуваності
+            </Button>
+          </Flex>
+        </Card>
+      ) : null}
+      <TheoryLessonContentModal lessonId={contentId} onClose={() => setContentId(null)} />
     </Flex>
   );
 };

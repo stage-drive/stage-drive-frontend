@@ -25,6 +25,12 @@ const instructorMenuItems: AppNavItem[] = [
     description: 'Ваш розклад практичних занять',
   },
   {
+    key: '/instructor/availability',
+    icon: <CalendarOutlined />,
+    label: 'Робочий графік',
+    description: 'Робочі години та недоступність',
+  },
+  {
     key: '/instructor/practice',
     icon: <CarOutlined />,
     label: 'Практичні заняття',
