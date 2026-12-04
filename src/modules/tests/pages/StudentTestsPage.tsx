@@ -1,4 +1,5 @@
-import { Link } from 'react-router-dom';
+import { useEffect } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Alert, Button, Card, Empty, Flex, Skeleton, Table, Tag, Typography } from 'antd';
 import {
   ATTEMPT_STATUS_COLORS,
@@ -24,6 +25,9 @@ import { useGetStudentDashboardQuery } from '@/store/api/endpoints/dashboardApi'
 const { Title, Text } = Typography;
 
 export const StudentTestsPage = () => {
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const focusTestId = searchParams.get('test');
   const { rowSelection } = useTableSelection();
   const { data: card, isLoading: profileLoading } = useGetMyStudentProfileQuery(undefined, {
     refetchOnMountOrArgChange: true,
@@ -43,6 +47,13 @@ export const StudentTestsPage = () => {
   const publishedTests = (currentTests?.tests ?? []).filter(
     (test) => publicationStatusOf(test) === 'PUBLISHED',
   );
+  const focusedTest = publishedTests.find((test) => test.id === focusTestId) ?? null;
+
+  useEffect(() => {
+    if (focusedTest?.lessonId) {
+      navigate(`/student/theory/lessons/${focusedTest.lessonId}/test`, { replace: true });
+    }
+  }, [focusedTest, navigate]);
 
   if (profileLoading || (groupId && testsLoading)) {
     return (
@@ -76,6 +87,9 @@ export const StudentTestsPage = () => {
       <Text type="secondary">
         Тести належать урокам теорії. Наступний урок відкриється лише після того, як ви складете тест.
       </Text>
+      {focusTestId && !focusedTest && !testsError ? (
+        <Alert type="info" showIcon title="Тест зі сповіщення зараз недоступний у вашому курсі" />
+      ) : null}
 
       <Card title="Доступні тести">
         {testsError ? (
@@ -88,6 +102,11 @@ export const StudentTestsPage = () => {
               <Card
                 key={test.id}
                 size="small"
+                style={
+                  test.id === focusTestId
+                    ? { borderColor: 'var(--ant-color-primary)' }
+                    : undefined
+                }
                 title={
                   test.lesson
                     ? `${test.lesson.chapterTitle ? `${test.lesson.chapterTitle} → ` : ''}${test.lesson.title}`

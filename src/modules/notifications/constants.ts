@@ -1,16 +1,22 @@
 import type { NotificationType } from '@/store/api/endpoints/notificationsApi';
 
 export const NOTIFICATION_TYPE_LABELS: Record<NotificationType, string> = {
-  PRACTICE_BOOKED: 'Бронювання практики',
+  SCHEDULE_CREATED: 'Нове заняття',
+  SCHEDULE_RESCHEDULED: 'Перенесення заняття',
+  SCHEDULE_CANCELLED: 'Скасування заняття',
+  PRACTICE_BOOKED: 'Запит на практику',
+  PRACTICE_ASSIGNED: 'Призначення практики',
+  PRACTICE_CONFIRMED: 'Практика підтверджена',
+  PRACTICE_REJECTED: 'Запит відхилено',
   PRACTICE_CANCELLED: 'Скасування практики',
   PRACTICE_RESCHEDULED: 'Перенесення практики',
-  LESSON_CREATED: 'Нове заняття',
-  LESSON_CANCELLED: 'Скасування заняття',
-  LESSON_RESCHEDULED: 'Перенесення заняття',
-  LESSON_REMINDER: 'Нагадування',
-  TEST_COMPLETED: 'Результат тесту',
+  PRACTICE_COMPLETED: 'Практика проведена',
+  PRACTICE_NO_SHOW: 'Неявка на практику',
+  TEST_PUBLISHED: 'Новий тест',
+  TEST_PASSED: 'Тест складено',
+  TEST_FAILED: 'Тест не складено',
+  PAYMENT_RECORDED: 'Нова оплата',
   PAYMENT_STATUS_CHANGED: 'Статус оплати',
-  SYSTEM: 'Системне',
 };
 
 export const notificationTypeLabel = (type: string) =>

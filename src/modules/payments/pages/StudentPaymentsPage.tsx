@@ -1,4 +1,6 @@
 import { PAYMENT_STATUS_COLORS, PAYMENT_STATUS_LABELS } from '@/modules/payments/constants';
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Alert, Card, Empty, Flex, Skeleton, Table, Tag, Typography } from 'antd';
 import {
   DEFAULT_TABLE_PAGE_SIZE,
@@ -9,8 +11,19 @@ import { useGetMyPaymentsQuery } from '@/store/api/endpoints/paymentsApi';
 const { Title, Text } = Typography;
 
 export const StudentPaymentsPage = () => {
+  const [searchParams] = useSearchParams();
+  const focusPaymentId = searchParams.get('payment');
   const { data, isLoading, isError } = useGetMyPaymentsQuery();
   const { rowSelection } = useTableSelection();
+  const payments = data?.payments ?? [];
+  const focusIndex = payments.findIndex((row) => row.id === focusPaymentId);
+  const [page, setPage] = useState(1);
+
+  useEffect(() => {
+    if (focusIndex >= 0) {
+      setPage(Math.floor(focusIndex / DEFAULT_TABLE_PAGE_SIZE) + 1);
+    }
+  }, [focusIndex]);
 
   if (isLoading) {
     return (
@@ -55,10 +68,18 @@ export const StudentPaymentsPage = () => {
           rowKey="id"
           rowSelection={rowSelection}
           pagination={{
+            current: page,
             pageSize: DEFAULT_TABLE_PAGE_SIZE,
             showSizeChanger: false,
+            onChange: setPage,
           }}
           dataSource={data.payments}
+          onRow={(row) => ({
+            style:
+              row.id === focusPaymentId
+                ? { background: 'rgba(22, 119, 255, 0.08)' }
+                : undefined,
+          })}
           columns={[
             { title: 'Призначення', dataIndex: 'purpose' },
             {

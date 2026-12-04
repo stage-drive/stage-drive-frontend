@@ -1,183 +1,116 @@
 import { baseApi } from '@/store/api/baseApi';
-import type { FetchBaseQueryError } from '@reduxjs/toolkit/query';
 
 export type NotificationType =
+  | 'SCHEDULE_CREATED'
+  | 'SCHEDULE_RESCHEDULED'
+  | 'SCHEDULE_CANCELLED'
   | 'PRACTICE_BOOKED'
+  | 'PRACTICE_ASSIGNED'
+  | 'PRACTICE_CONFIRMED'
+  | 'PRACTICE_REJECTED'
   | 'PRACTICE_CANCELLED'
   | 'PRACTICE_RESCHEDULED'
-  | 'LESSON_CREATED'
-  | 'LESSON_CANCELLED'
-  | 'LESSON_RESCHEDULED'
-  | 'LESSON_REMINDER'
-  | 'TEST_COMPLETED'
-  | 'PAYMENT_STATUS_CHANGED'
-  | 'SYSTEM';
+  | 'PRACTICE_COMPLETED'
+  | 'PRACTICE_NO_SHOW'
+  | 'TEST_PUBLISHED'
+  | 'TEST_PASSED'
+  | 'TEST_FAILED'
+  | 'PAYMENT_RECORDED'
+  | 'PAYMENT_STATUS_CHANGED';
 
 export type NotificationEntityType =
-  | 'LESSON'
+  | 'THEORY_LESSON'
   | 'PRACTICE_LESSON'
-  | 'TEST_ATTEMPT'
-  | 'PAYMENT'
   | 'TEST'
-  | string;
+  | 'TEST_ATTEMPT'
+  | 'PAYMENT';
 
 export type NotificationReadStatus = 'UNREAD' | 'READ';
 
+export interface NotificationEntity {
+  type: NotificationEntityType;
+  id: string;
+}
+
 export interface AppNotification {
   id: string;
-  organizationId: string;
-  userId: string;
   type: NotificationType | string;
-  title: string;
-  body: string;
-  isRead: boolean;
-  entityType?: NotificationEntityType | null;
-  entityId?: string | null;
-  meta?: Record<string, unknown> | null;
+  text: string;
+  readStatus: NotificationReadStatus;
   createdAt: string;
+  readAt: string | null;
+  entity: NotificationEntity | null;
 }
 
 export interface NotificationsQuery {
-  status?: NotificationReadStatus;
-  type?: NotificationType | string;
+  readStatus?: NotificationReadStatus;
   page?: number;
   limit?: number;
 }
 
+export interface NotificationPagination {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+}
+
 export interface NotificationsListResponse {
-  notifications: AppNotification[];
-  pagination?: {
-    page: number;
-    limit: number;
-    total: number;
-    totalPages: number;
-  };
+  items: AppNotification[];
+  pagination: NotificationPagination;
+  unreadCount: number;
 }
 
 export interface UnreadCountResponse {
   count: number;
 }
 
-/**
- * На test-бекенді модуля notifications ще немає в swagger → будь-який GET дає 404 у консолі.
- * Увімкнути: VITE_NOTIFICATIONS_ENABLED=true після появи API.
- */
-const NOTIFICATIONS_API_ENABLED = import.meta.env.VITE_NOTIFICATIONS_ENABLED === 'true';
+export interface NotificationStatus extends AppNotification {
+  unreadCount: number;
+}
 
-/** null = ще не перевіряли; false = API немає / вимкнено; true = працює */
-let notificationsAvailable: boolean | null = NOTIFICATIONS_API_ENABLED ? null : false;
-
-const isNotFound = (error: FetchBaseQueryError | undefined) =>
-  error?.status === 404;
+export interface MarkAllNotificationsReadResponse {
+  updated: number;
+  unreadCount: number;
+}
 
 const cleanParams = (query?: NotificationsQuery) =>
   Object.fromEntries(
     Object.entries(query ?? {}).filter(([, value]) => value !== undefined && value !== ''),
   );
 
-const parseUnreadCount = (response: UnreadCountResponse | number) => {
-  if (typeof response === 'number') return response;
-  return response.count ?? 0;
-};
-
-const parseNotificationsList = (
-  response: NotificationsListResponse | AppNotification[],
-): NotificationsListResponse => {
-  if (Array.isArray(response)) {
-    return { notifications: response };
-  }
-  return {
-    notifications: response.notifications ?? [],
-    pagination: response.pagination,
-  };
-};
+const listTags = (result?: NotificationsListResponse) =>
+  result
+    ? [
+        ...result.items.map(({ id }) => ({ type: 'Notification' as const, id })),
+        { type: 'Notification' as const, id: 'LIST' },
+        { type: 'Notification' as const, id: 'UNREAD_COUNT' },
+      ]
+    : [
+        { type: 'Notification' as const, id: 'LIST' },
+        { type: 'Notification' as const, id: 'UNREAD_COUNT' },
+      ];
 
 export const notificationsApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     getNotifications: builder.query<NotificationsListResponse, NotificationsQuery | void>({
-      async queryFn(query, _api, _extraOptions, baseQuery) {
-        if (notificationsAvailable === false) {
-          return { data: { notifications: [] } };
-        }
-
-        const result = await baseQuery({
-          url: 'notifications',
-          params: cleanParams(query ?? undefined),
-        });
-
-        if (result.error) {
-          if (isNotFound(result.error)) {
-            notificationsAvailable = false;
-            return { data: { notifications: [] } };
-          }
-          return { error: result.error };
-        }
-
-        notificationsAvailable = true;
-        return {
-          data: parseNotificationsList(
-            result.data as NotificationsListResponse | AppNotification[],
-          ),
-        };
-      },
-      providesTags: (result) =>
-        result
-          ? [
-              ...result.notifications.map(({ id }) => ({ type: 'Notification' as const, id })),
-              { type: 'Notification', id: 'LIST' },
-            ]
-          : [{ type: 'Notification', id: 'LIST' }],
+      query: (query) => ({
+        url: 'notifications',
+        params: cleanParams(query ?? undefined),
+      }),
+      providesTags: (result) => listTags(result),
     }),
 
-    getUnreadNotificationsCount: builder.query<number, void>({
-      async queryFn(_arg, _api, _extraOptions, baseQuery) {
-        if (notificationsAvailable === false) {
-          return { data: 0 };
-        }
-
-        const result = await baseQuery('notifications/unread-count');
-        if (result.error) {
-          if (isNotFound(result.error)) {
-            notificationsAvailable = false;
-            return { data: 0 };
-          }
-          return { error: result.error };
-        }
-
-        notificationsAvailable = true;
-        return { data: parseUnreadCount(result.data as UnreadCountResponse | number) };
-      },
+    getUnreadNotificationsCount: builder.query<UnreadCountResponse, void>({
+      query: () => 'notifications/unread-count',
       providesTags: [{ type: 'Notification', id: 'UNREAD_COUNT' }],
     }),
 
-    getNotification: builder.query<AppNotification, string>({
-      async queryFn(id, _api, _extraOptions, baseQuery) {
-        if (notificationsAvailable === false) {
-          return {
-            error: { status: 404, data: { message: 'Notifications API disabled' } },
-          };
-        }
-        const result = await baseQuery(`notifications/${id}`);
-        if (result.error) return { error: result.error };
-        return { data: result.data as AppNotification };
-      },
-      providesTags: (_result, _error, id) => [{ type: 'Notification', id }],
-    }),
-
-    markNotificationRead: builder.mutation<AppNotification, string>({
-      async queryFn(id, _api, _extraOptions, baseQuery) {
-        if (notificationsAvailable === false) {
-          return {
-            error: { status: 404, data: { message: 'Notifications API disabled' } },
-          };
-        }
-        const result = await baseQuery({
-          url: `notifications/${id}/read`,
-          method: 'PATCH',
-        });
-        if (result.error) return { error: result.error };
-        return { data: result.data as AppNotification };
-      },
+    markNotificationRead: builder.mutation<NotificationStatus, string>({
+      query: (id) => ({
+        url: `notifications/${id}/read`,
+        method: 'PATCH',
+      }),
       invalidatesTags: (_result, _error, id) => [
         { type: 'Notification', id },
         { type: 'Notification', id: 'LIST' },
@@ -185,22 +118,31 @@ export const notificationsApi = baseApi.injectEndpoints({
       ],
     }),
 
-    markAllNotificationsRead: builder.mutation<{ updated: number } | void, void>({
-      async queryFn(_arg, _api, _extraOptions, baseQuery) {
-        if (notificationsAvailable === false) {
-          return { data: { updated: 0 } };
-        }
-        const result = await baseQuery({
-          url: 'notifications/read-all',
-          method: 'POST',
-        });
-        if (result.error) return { error: result.error };
-        return { data: result.data as { updated: number } | void };
-      },
+    markNotificationUnread: builder.mutation<NotificationStatus, string>({
+      query: (id) => ({
+        url: `notifications/${id}/unread`,
+        method: 'PATCH',
+      }),
+      invalidatesTags: (_result, _error, id) => [
+        { type: 'Notification', id },
+        { type: 'Notification', id: 'LIST' },
+        { type: 'Notification', id: 'UNREAD_COUNT' },
+      ],
+    }),
+
+    markAllNotificationsRead: builder.mutation<MarkAllNotificationsReadResponse, void>({
+      query: () => ({
+        url: 'notifications/read-all',
+        method: 'PATCH',
+      }),
       invalidatesTags: [
         { type: 'Notification', id: 'LIST' },
         { type: 'Notification', id: 'UNREAD_COUNT' },
       ],
+    }),
+
+    getNotificationTarget: builder.query<NotificationEntity, string>({
+      query: (id) => `notifications/${id}/target`,
     }),
   }),
 });
@@ -208,7 +150,8 @@ export const notificationsApi = baseApi.injectEndpoints({
 export const {
   useGetNotificationsQuery,
   useGetUnreadNotificationsCountQuery,
-  useGetNotificationQuery,
   useMarkNotificationReadMutation,
+  useMarkNotificationUnreadMutation,
   useMarkAllNotificationsReadMutation,
+  useLazyGetNotificationTargetQuery,
 } = notificationsApi;

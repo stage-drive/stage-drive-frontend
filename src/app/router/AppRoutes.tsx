@@ -213,6 +213,10 @@ export const AppRoutes = () => {
           <Route path="/student/theory" element={<StudentTheoryPage />} />
           <Route path="/student/theory/lessons/:lessonId/test" element={<StudentTakeTestPage />} />
           <Route path="/student/tests" element={<StudentTestsPage />} />
+          <Route
+            path="/student/tests/attempts/:attemptId"
+            element={<TestAttemptPage listPath="/student/tests" />}
+          />
           <Route path="/student/practice" element={<StudentPracticePage />} />
           <Route path="/student/progress" element={<MyLearningPage />} />
           <Route path="/student/payments" element={<StudentPaymentsPage />} />

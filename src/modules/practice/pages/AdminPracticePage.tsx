@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Alert, App, Button, Card, Flex, Skeleton, Tabs, Typography } from 'antd';
 import { PlusOutlined } from '@ant-design/icons';
 import { CancelLessonModal } from '@/modules/schedule/components/CancelLessonModal';
@@ -45,6 +45,9 @@ export const AdminPracticePage = () => {
     void upcoming.refetch();
     void historyQuery.refetch();
   };
+  const [searchParams, setSearchParams] = useSearchParams();
+  const focusLessonId = searchParams.get('lesson');
+  const [tab, setTab] = useState('scheduled');
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [details, setDetails] = useState<PracticeLesson | null>(null);
   const [editing, setEditing] = useState<PracticeLesson | null>(null);
@@ -70,6 +73,24 @@ export const AdminPracticePage = () => {
   const history = items
     .filter((lesson) => lesson.status !== 'SCHEDULED')
     .sort((left, right) => compareByStart(right, left));
+
+  useEffect(() => {
+    if (!focusLessonId) return;
+    const lesson = items.find((item) => item.id === focusLessonId);
+    if (!lesson) return;
+    setDetails(lesson);
+    if (isOpenPracticeSlot(lesson)) setTab('free');
+    else if (lesson.status === 'SCHEDULED' && lesson.student) setTab('scheduled');
+    else setTab('history');
+  }, [focusLessonId, items]);
+
+  const closeDetails = () => {
+    setDetails(null);
+    if (!searchParams.get('lesson')) return;
+    const next = new URLSearchParams(searchParams);
+    next.delete('lesson');
+    setSearchParams(next, { replace: true });
+  };
 
   const completedMinutesFor = (lesson: PracticeLesson | null) => {
     if (!lesson?.student) return undefined;
@@ -172,6 +193,8 @@ export const AdminPracticePage = () => {
       </Flex>
 
       <Tabs
+        activeKey={tab}
+        onChange={setTab}
         items={[
           {
             key: 'free',
@@ -311,7 +334,7 @@ export const AdminPracticePage = () => {
         lesson={details}
         timezone={timezone}
         completedMinutes={completedMinutesFor(details)}
-        onClose={() => setDetails(null)}
+        onClose={closeDetails}
       />
     </Flex>
   );

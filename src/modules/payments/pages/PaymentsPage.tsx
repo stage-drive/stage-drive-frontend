@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   Alert,
   App,
@@ -40,8 +41,10 @@ const { Title } = Typography;
 export const PaymentsPage = () => {
   const { message } = App.useApp();
   const { rowSelection } = useTableSelection();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const paymentFromQuery = searchParams.get('payment');
   const [isOpen, setIsOpen] = useState(false);
-  const [viewPaymentId, setViewPaymentId] = useState<string | null>(null);
+  const [viewPaymentId, setViewPaymentId] = useState<string | null>(paymentFromQuery);
   const [editPaymentId, setEditPaymentId] = useState<string | null>(null);
   const [status, setStatus] = useState<PaymentStatus>();
   const [search, setSearch] = useState('');
@@ -56,6 +59,18 @@ export const PaymentsPage = () => {
   const { data: studentsData } = useGetStudentsQuery({ status: 'ACTIVE', limit: 100 });
   const [createPayment, { isLoading: isCreating }] = useCreatePaymentMutation();
   const [updateStatus] = useUpdatePaymentStatusMutation();
+
+  useEffect(() => {
+    if (paymentFromQuery) setViewPaymentId(paymentFromQuery);
+  }, [paymentFromQuery]);
+
+  const closePayment = () => {
+    setViewPaymentId(null);
+    if (!searchParams.get('payment')) return;
+    const next = new URLSearchParams(searchParams);
+    next.delete('payment');
+    setSearchParams(next, { replace: true });
+  };
 
   const onCreate = async (values: CreatePaymentFormValues) => {
     try {
@@ -235,7 +250,7 @@ export const PaymentsPage = () => {
       <PaymentDetailsModal
         paymentId={viewPaymentId}
         canManage
-        onClose={() => setViewPaymentId(null)}
+        onClose={closePayment}
         onEdit={(paymentId) => setEditPaymentId(paymentId)}
       />
 

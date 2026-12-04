@@ -22,20 +22,27 @@ interface PracticeLessonCardProps {
   lesson: PracticeLesson;
   timezone: string;
   showStudent?: boolean;
+  highlighted?: boolean;
   actions?: ReactNode;
 }
+
+export const practiceLessonDomId = (id: string) => `practice-lesson-${id}`;
 
 export const PracticeLessonCard = ({
   lesson,
   timezone,
   showStudent = true,
+  highlighted = false,
   actions,
 }: PracticeLessonCardProps) => {
   const comment = lessonComment(lesson);
   const instructorNote = instructorCancelledText(lesson, timezone);
 
   return (
-    <Card>
+    <Card
+      id={practiceLessonDomId(lesson.id)}
+      style={highlighted ? { borderColor: 'var(--ant-color-primary)' } : undefined}
+    >
       <Flex justify="space-between" gap={16} wrap>
         <Flex vertical gap={4}>
           <Flex gap={8} wrap>

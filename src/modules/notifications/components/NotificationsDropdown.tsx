@@ -1,15 +1,14 @@
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { App, Badge, Button, Dropdown, Empty, Flex, List, Spin, Tag, Typography } from 'antd';
 import { BellOutlined } from '@ant-design/icons';
 import { notificationTypeLabel } from '@/modules/notifications/constants';
-import { resolveNotificationPath } from '@/modules/notifications/utils/notificationLinks';
+import { useOpenNotification } from '@/modules/notifications/utils/useOpenNotification';
 import { getApiErrorMessage } from '@/shared/utils/apiError';
 import {
   useGetNotificationsQuery,
   useGetUnreadNotificationsCountQuery,
   useMarkAllNotificationsReadMutation,
-  useMarkNotificationReadMutation,
-  type AppNotification,
 } from '@/store/api/endpoints/notificationsApi';
 import type { UserRole } from '@/store/api/types';
 
@@ -23,44 +22,38 @@ interface NotificationsDropdownProps {
 export const NotificationsDropdown = ({ role, centerPath }: NotificationsDropdownProps) => {
   const navigate = useNavigate();
   const { message } = App.useApp();
-  const { data: unreadCount = 0 } = useGetUnreadNotificationsCountQuery(undefined, {
+  const [open, setOpen] = useState(false);
+  const { data: unread } = useGetUnreadNotificationsCountQuery(undefined, {
     pollingInterval: 60_000,
   });
-  const { data, isLoading, isError } = useGetNotificationsQuery({ limit: 8 });
-  const [markRead] = useMarkNotificationReadMutation();
+  const unreadCount = unread?.count ?? 0;
+  const { data, isLoading, isError, refetch } = useGetNotificationsQuery(
+    { limit: 10 },
+    { skip: !open },
+  );
   const [markAllRead, { isLoading: isMarkingAll }] = useMarkAllNotificationsReadMutation();
-
-  const items = data?.notifications ?? [];
-
-  const openNotification = async (notification: AppNotification) => {
-    if (!notification.isRead) {
-      try {
-        await markRead(notification.id).unwrap();
-      } catch (err: unknown) {
-        message.error(getApiErrorMessage(err, 'Не вдалося позначити як прочитане'));
-      }
-    }
-    const path = resolveNotificationPath(notification, role) ?? centerPath;
-    navigate(path);
-  };
+  const openNotification = useOpenNotification(role);
+  const items = data?.items ?? [];
 
   const onMarkAll = async () => {
     try {
       await markAllRead().unwrap();
       message.success('Усі сповіщення прочитано');
-    } catch (err: unknown) {
-      message.error(getApiErrorMessage(err, 'Не вдалося позначити всі як прочитані'));
+    } catch (error: unknown) {
+      message.error(getApiErrorMessage(error, 'Не вдалося позначити всі як прочитані'));
     }
   };
 
   return (
     <Dropdown
+      open={open}
+      onOpenChange={setOpen}
       trigger={['click']}
       placement="bottomRight"
       popupRender={() => (
         <div
           style={{
-            width: 360,
+            width: 380,
             maxHeight: 480,
             overflow: 'auto',
             background: 'var(--ant-color-bg-elevated, #fff)',
@@ -87,48 +80,59 @@ export const NotificationsDropdown = ({ role, centerPath }: NotificationsDropdow
               <Spin />
             </Flex>
           ) : isError ? (
-            <Empty description="Не вдалося завантажити" style={{ padding: 16 }} />
+            <Empty
+              description="Не вдалося завантажити"
+              style={{ padding: 16 }}
+            >
+              <Button size="small" onClick={() => void refetch()}>
+                Повторити
+              </Button>
+            </Empty>
           ) : items.length === 0 ? (
             <Empty description="Немає сповіщень" style={{ padding: 16 }} />
           ) : (
             <List
               dataSource={items}
-              renderItem={(item) => (
-                <List.Item
-                  style={{
-                    cursor: 'pointer',
-                    padding: '10px 8px',
-                    background: item.isRead ? undefined : 'rgba(22, 119, 255, 0.06)',
-                    borderRadius: 8,
-                  }}
-                  onClick={() => void openNotification(item)}
-                >
-                  <Flex vertical gap={4} style={{ width: '100%' }}>
-                    <Flex justify="space-between" gap={8}>
-                      <Text strong={!item.isRead} ellipsis>
-                        {item.title}
-                      </Text>
-                      {!item.isRead ? <Badge status="processing" /> : null}
+              renderItem={(item) => {
+                const unreadItem = item.readStatus === 'UNREAD';
+                return (
+                  <List.Item
+                    style={{
+                      cursor: 'pointer',
+                      padding: '10px 8px',
+                      background: unreadItem ? 'rgba(22, 119, 255, 0.06)' : undefined,
+                      borderRadius: 8,
+                    }}
+                    onClick={() => {
+                      setOpen(false);
+                      void openNotification(item);
+                    }}
+                  >
+                    <Flex vertical gap={4} style={{ width: '100%' }}>
+                      <Flex justify="space-between" gap={8} align="start">
+                        <Text strong={unreadItem}>{item.text}</Text>
+                        {unreadItem ? <Badge status="processing" /> : null}
+                      </Flex>
+                      <Flex justify="space-between" gap={8}>
+                        <Tag style={{ marginInlineEnd: 0 }}>{notificationTypeLabel(item.type)}</Tag>
+                        <Text type="secondary" style={{ fontSize: 11 }}>
+                          {new Date(item.createdAt).toLocaleString('uk-UA')}
+                        </Text>
+                      </Flex>
                     </Flex>
-                    <Text type="secondary" style={{ fontSize: 12 }}>
-                      {item.body}
-                    </Text>
-                    <Flex justify="space-between" gap={8}>
-                      <Tag style={{ marginInlineEnd: 0 }}>{notificationTypeLabel(item.type)}</Tag>
-                      <Text type="secondary" style={{ fontSize: 11 }}>
-                        {new Date(item.createdAt).toLocaleString('uk-UA')}
-                      </Text>
-                    </Flex>
-                  </Flex>
-                </List.Item>
-              )}
+                  </List.Item>
+                );
+              }}
             />
           )}
 
           <Button
             type="link"
             block
-            onClick={() => navigate(centerPath)}
+            onClick={() => {
+              setOpen(false);
+              navigate(centerPath);
+            }}
             style={{ marginTop: 4 }}
           >
             Усі сповіщення
@@ -140,9 +144,7 @@ export const NotificationsDropdown = ({ role, centerPath }: NotificationsDropdow
         type="text"
         shape="circle"
         aria-label={
-          unreadCount > 0
-            ? `Сповіщення: ${unreadCount} непрочитаних`
-            : 'Сповіщення'
+          unreadCount > 0 ? `Сповіщення: ${unreadCount} непрочитаних` : 'Сповіщення'
         }
         icon={
           <Badge count={unreadCount} size="small" overflowCount={99}>

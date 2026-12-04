@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Alert, App, Button, Card, Flex, Radio, Select, Skeleton, Tag, Typography } from 'antd';
 import { PlusOutlined } from '@ant-design/icons';
 import { formatLessonTime } from '@/modules/dashboard/components/formatLessonTime';
@@ -17,7 +17,7 @@ import {
   todayKey,
   type ScheduleViewMode,
 } from '@/modules/schedule/utils/calendarRange';
-import { toSchoolDateTimeIso } from '@/modules/schedule/utils/lessonTime';
+import { toSchoolDateTimeIso, wallClockInTimeZone } from '@/modules/schedule/utils/lessonTime';
 import {
   THEORY_FORMAT_COLORS,
   THEORY_FORMAT_LABELS,
@@ -31,6 +31,7 @@ import {
   useCreateTheoryLessonMutation,
   useDeleteTheoryLessonMutation,
   useGetPracticeLessonsQuery,
+  useGetTheoryAttendanceQuery,
   useGetTheoryLessonsQuery,
   useReschedulePracticeLessonMutation,
   useRescheduleTheoryLessonMutation,
@@ -73,8 +74,21 @@ export const AdminSchedulePage = () => {
   const [cancellingTheory, setCancellingTheory] = useState<TheoryLesson | null>(null);
   const [actionError, setActionError] = useState<LessonActionError | null>(null);
 
+  const [searchParams] = useSearchParams();
+  const focusLessonId = searchParams.get('lesson');
+  const focusedAttendance = useGetTheoryAttendanceQuery(focusLessonId ?? '', {
+    skip: !focusLessonId,
+  });
   const previewZone = 'Europe/Kyiv';
   const bounds = useMemo(() => boundsForView(cursor, mode, previewZone), [cursor, mode]);
+
+  useEffect(() => {
+    const lesson = focusedAttendance.data?.lesson;
+    if (!focusLessonId || !lesson || lesson.id !== focusLessonId) return;
+    setKind('THEORY');
+    setCursor(wallClockInTimeZone(lesson.scheduledAt, previewZone).date);
+    setSelectedTheory(lesson);
+  }, [focusLessonId, focusedAttendance.data]);
 
   // Тягнемо обидва списки завжди: інакше після перемикання Теорія/Практика
   // здається, що «розкладу немає», хоча заняття є в іншій вкладці.

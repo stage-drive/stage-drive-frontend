@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Alert, App, Button, Card, Empty, Flex, Select, Skeleton, Tabs, Typography } from 'antd';
 import { BookPracticeModal } from '@/modules/practice/components/BookPracticeModal';
 import { PracticeLessonCard } from '@/modules/practice/components/PracticeLessonCard';
@@ -69,6 +70,9 @@ export const StudentPracticePage = () => {
   const [bookLesson, { isLoading: isBookingTime }] = useBookPracticeLessonMutation();
   const [bookSlot, { isLoading: isBookingSlot }] = useBookPracticeSlotMutation();
   const [cancelLesson, { isLoading: isCancelling }] = useCancelPracticeLessonMutation();
+  const [searchParams] = useSearchParams();
+  const focusLessonId = searchParams.get('lesson');
+  const [tab, setTab] = useState('slots');
   const [selectedSlot, setSelectedSlot] = useState<AvailablePracticeSlot | null>(null);
   const [selectedDate, setSelectedDate] = useState<string>();
 
@@ -125,7 +129,26 @@ export const StudentPracticePage = () => {
   const dates = useMemo(() => [...slotsByDate.keys()], [slotsByDate]);
   const activeDate = selectedDate && dates.includes(selectedDate) ? selectedDate : dates[0];
 
-  if (profileLoading || (admitted && (lessonsLoading || progressLoading))) {
+  const pageLoading = profileLoading || (admitted && (lessonsLoading || progressLoading));
+
+  useEffect(() => {
+    if (!focusLessonId || pageLoading) return;
+    const lesson = practiceLessons.find((item) => item.id === focusLessonId);
+    if (!lesson) return;
+    setTab(lesson.status === 'SCHEDULED' ? 'mine' : 'history');
+  }, [focusLessonId, pageLoading, practiceLessons]);
+
+  useEffect(() => {
+    if (!focusLessonId || pageLoading) return;
+    const frame = requestAnimationFrame(() => {
+      document.getElementById(`practice-lesson-${focusLessonId}`)?.scrollIntoView({
+        block: 'center',
+      });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [focusLessonId, pageLoading, practiceLessons, tab]);
+
+  if (pageLoading) {
     return (
       <Card>
         <Skeleton active paragraph={{ rows: 6 }} />
@@ -202,6 +225,8 @@ export const StudentPracticePage = () => {
       ) : null}
 
       <Tabs
+        activeKey={tab}
+        onChange={setTab}
         items={[
           {
             key: 'slots',
@@ -243,6 +268,7 @@ export const StudentPracticePage = () => {
                       lesson={lesson}
                       timezone={timezone}
                       showStudent={false}
+                      highlighted={lesson.id === focusLessonId}
                       actions={
                         canCancel ? (
                           <Button
@@ -277,6 +303,7 @@ export const StudentPracticePage = () => {
                     lesson={lesson}
                     timezone={timezone}
                     showStudent={false}
+                    highlighted={lesson.id === focusLessonId}
                   />
                 ))}
               </Flex>

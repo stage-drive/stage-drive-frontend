@@ -88,17 +88,23 @@ export const TeacherAttendancePage = () => {
   );
 
   const lessonId = routeLessonId || lessons[0]?.id;
+  const attendanceQuery = useGetTheoryAttendanceQuery(lessonId ?? '', {
+    skip: !lessonId,
+  });
+  const journalLessons = useMemo(() => {
+    const fromAttendance = attendanceQuery.data?.lesson;
+    if (!fromAttendance || lessons.some((lesson) => lesson.id === fromAttendance.id)) {
+      return lessons;
+    }
+    return [fromAttendance, ...lessons];
+  }, [attendanceQuery.data?.lesson, lessons]);
+  const selectedLesson = journalLessons.find((lesson) => lesson.id === lessonId) ?? null;
 
   useEffect(() => {
     if (!routeLessonId && lessons[0]) {
       navigate(`/teacher/attendance/${lessons[0].id}`, { replace: true });
     }
   }, [routeLessonId, lessons, navigate]);
-
-  const selectedLesson = lessons.find((lesson) => lesson.id === lessonId);
-  const attendanceQuery = useGetTheoryAttendanceQuery(lessonId ?? '', {
-    skip: !lessonId,
-  });
   const [updateAttendance, { isLoading: isSaving }] = useUpdateTheoryAttendanceMutation();
 
   const students = attendanceQuery.data?.students ?? [];
@@ -207,7 +213,7 @@ export const TeacherAttendancePage = () => {
             style={{ maxWidth: 560, width: '100%' }}
             value={lessonId}
             loading={lessonsQuery.isFetching}
-            options={lessons.map((lesson) => ({
+            options={journalLessons.map((lesson) => ({
               value: lesson.id,
               label: `${formatLessonTime(lesson.scheduledAt, timeZone)} · ${lesson.group.name} · ${lesson.topic}`,
             }))}
