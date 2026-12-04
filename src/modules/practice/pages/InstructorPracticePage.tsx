@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Alert, App, Button, Card, Empty, Flex, Skeleton, Tabs, Typography } from 'antd';
 import { CannotConductModal } from '@/modules/practice/components/CannotConductModal';
 import { CompletePracticeModal } from '@/modules/practice/components/CompletePracticeModal';
@@ -37,6 +38,9 @@ export const InstructorPracticePage = () => {
     void upcomingQuery.refetch();
     void historyQuery.refetch();
   };
+  const [searchParams] = useSearchParams();
+  const focusLessonId = searchParams.get('lesson');
+  const [tab, setTab] = useState('upcoming');
   const [completing, setCompleting] = useState<PracticeLesson | null>(null);
   const [unable, setUnable] = useState<PracticeLesson | null>(null);
   const [commenting, setCommenting] = useState<PracticeLesson | null>(null);
@@ -61,6 +65,23 @@ export const InstructorPracticePage = () => {
   const history = lessons
     .filter((lesson) => lesson.status !== 'SCHEDULED')
     .sort((left, right) => compareByStart(right, left));
+
+  useEffect(() => {
+    if (!focusLessonId || isLoading) return;
+    const lesson = lessons.find((item) => item.id === focusLessonId);
+    if (!lesson) return;
+    setTab(lesson.status === 'SCHEDULED' ? 'upcoming' : 'history');
+  }, [focusLessonId, isLoading, lessons]);
+
+  useEffect(() => {
+    if (!focusLessonId || isLoading) return;
+    const frame = requestAnimationFrame(() => {
+      document.getElementById(`practice-lesson-${focusLessonId}`)?.scrollIntoView({
+        block: 'center',
+      });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [focusLessonId, isLoading, lessons, tab]);
 
   if (isLoading) {
     return (
@@ -131,6 +152,8 @@ export const InstructorPracticePage = () => {
       </Flex>
 
       <Tabs
+        activeKey={tab}
+        onChange={setTab}
         items={[
           {
             key: 'upcoming',
@@ -145,6 +168,7 @@ export const InstructorPracticePage = () => {
                       key={lesson.id}
                       lesson={lesson}
                       timezone={timezone}
+                      highlighted={lesson.id === focusLessonId}
                       actions={
                         <>
                           {lesson.bookingStatus === 'PENDING' && lesson.student ? (
@@ -185,7 +209,12 @@ export const InstructorPracticePage = () => {
               ) : (
                 <Flex vertical gap={12}>
                   {history.map((lesson) => (
-                    <PracticeLessonCard key={lesson.id} lesson={lesson} timezone={timezone} />
+                    <PracticeLessonCard
+                    key={lesson.id}
+                    lesson={lesson}
+                    timezone={timezone}
+                    highlighted={lesson.id === focusLessonId}
+                  />
                   ))}
                 </Flex>
               ),

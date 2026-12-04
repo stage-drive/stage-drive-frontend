@@ -1,56 +1,45 @@
+import type { NotificationEntity } from '@/store/api/endpoints/notificationsApi';
 import type { UserRole } from '@/store/api/types';
-import type { AppNotification } from '@/store/api/endpoints/notificationsApi';
 
-const rolePrefix = (role?: UserRole | string | null) => {
-  if (!role) return '';
-  return `/${String(role).toLowerCase()}`;
-};
-
-export const resolveNotificationPath = (
-  notification: AppNotification,
-  role?: UserRole | string | null,
+/**
+ * Сторінка сутності після GET /notifications/{id}/target.
+ * Маршрут збігається з тим, що ця роль уже може відкрити в інтерфейсі:
+ * теорія — адмін у розкладі, викладач у журналі, студент у своєму розкладі;
+ * практика — адмін, інструктор і студент на своїх сторінках практики;
+ * тест — редактор для адміна і викладача, список студента з переходом до уроку;
+ * спроба — лише студент;
+ * оплата — адмін і студент.
+ */
+export const pathForNotificationEntity = (
+  role: UserRole | string | null | undefined,
+  entity: NotificationEntity,
 ): string | null => {
-  const prefix = rolePrefix(role);
-  const entityType = notification.entityType?.toUpperCase() ?? '';
-  const entityId = notification.entityId;
-  const type = String(notification.type).toUpperCase();
+  const id = encodeURIComponent(entity.id);
 
-  if (entityType === 'PAYMENT' || type === 'PAYMENT_STATUS_CHANGED') {
-    if (role === 'STUDENT') return '/student/payments';
-    if (role === 'ADMIN') return '/admin/payments';
-    return prefix ? `${prefix}/notifications` : null;
+  switch (entity.type) {
+    case 'THEORY_LESSON':
+      if (role === 'ADMIN') return `/admin/schedule?lesson=${id}`;
+      if (role === 'TEACHER') return `/teacher/attendance/${id}`;
+      if (role === 'STUDENT') return `/student/schedule?lesson=${id}`;
+      return null;
+    case 'PRACTICE_LESSON':
+      if (role === 'ADMIN') return `/admin/practice?lesson=${id}`;
+      if (role === 'INSTRUCTOR') return `/instructor/practice?lesson=${id}`;
+      if (role === 'STUDENT') return `/student/practice?lesson=${id}`;
+      return null;
+    case 'TEST':
+      if (role === 'ADMIN') return `/admin/tests/${id}`;
+      if (role === 'TEACHER') return `/teacher/tests/${id}`;
+      if (role === 'STUDENT') return `/student/tests?test=${id}`;
+      return null;
+    case 'TEST_ATTEMPT':
+      if (role === 'STUDENT') return `/student/tests/attempts/${id}`;
+      return null;
+    case 'PAYMENT':
+      if (role === 'ADMIN') return `/admin/payments?payment=${id}`;
+      if (role === 'STUDENT') return `/student/payments?payment=${id}`;
+      return null;
+    default:
+      return null;
   }
-
-  if (entityType === 'TEST_ATTEMPT' || entityType === 'TEST' || type === 'TEST_COMPLETED') {
-    if (role === 'STUDENT') return '/student/tests';
-    if (role === 'TEACHER') return '/teacher/tests';
-    if (role === 'ADMIN') return '/admin/tests';
-    return null;
-  }
-
-  if (
-    entityType === 'PRACTICE_LESSON' ||
-    type.startsWith('PRACTICE_') ||
-    type === 'LESSON_REMINDER'
-  ) {
-    if (role === 'STUDENT') return '/student/practice';
-    if (role === 'INSTRUCTOR') return '/instructor/practice';
-    if (role === 'ADMIN') return '/admin/practice';
-    if (role === 'TEACHER') return '/teacher/schedule';
-    return null;
-  }
-
-  if (entityType === 'LESSON' || type.startsWith('LESSON_')) {
-    if (role === 'STUDENT') return '/student/schedule';
-    if (role === 'TEACHER') return '/teacher/schedule';
-    if (role === 'INSTRUCTOR') return '/instructor/schedule';
-    if (role === 'ADMIN') return '/admin/schedule';
-    return null;
-  }
-
-  if (entityId && prefix) {
-    return `${prefix}/notifications`;
-  }
-
-  return null;
 };

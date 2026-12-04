@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import {
   Alert,
   App,
@@ -11,9 +10,9 @@ import {
   Tag,
   Typography,
 } from 'antd';
-import { CheckOutlined, EllipsisOutlined, EyeOutlined } from '@ant-design/icons';
+import { CheckOutlined, EllipsisOutlined, EyeOutlined, UndoOutlined } from '@ant-design/icons';
 import { notificationTypeLabel } from '@/modules/notifications/constants';
-import { resolveNotificationPath } from '@/modules/notifications/utils/notificationLinks';
+import { useOpenNotification } from '@/modules/notifications/utils/useOpenNotification';
 import {
   DEFAULT_TABLE_PAGE_SIZE,
   useTableSelection,
@@ -24,6 +23,7 @@ import {
   useGetNotificationsQuery,
   useMarkAllNotificationsReadMutation,
   useMarkNotificationReadMutation,
+  useMarkNotificationUnreadMutation,
   type AppNotification,
   type NotificationReadStatus,
 } from '@/store/api/endpoints/notificationsApi';
@@ -33,31 +33,37 @@ const { Title, Text } = Typography;
 type FilterValue = 'ALL' | NotificationReadStatus;
 
 export const NotificationsPage = () => {
-  const navigate = useNavigate();
   const { message } = App.useApp();
   const { data: me } = useGetMeQuery();
   const { rowSelection } = useTableSelection();
   const [filter, setFilter] = useState<FilterValue>('ALL');
   const [page, setPage] = useState(1);
+  const openNotification = useOpenNotification(me?.role);
 
   const { data, isLoading, isFetching, error, refetch } = useGetNotificationsQuery({
-    status: filter === 'ALL' ? undefined : filter,
+    readStatus: filter === 'ALL' ? undefined : filter,
     page,
     limit: DEFAULT_TABLE_PAGE_SIZE,
   });
   const [markRead] = useMarkNotificationReadMutation();
+  const [markUnread] = useMarkNotificationUnreadMutation();
   const [markAllRead, { isLoading: isMarkingAll }] = useMarkAllNotificationsReadMutation();
 
-  const openNotification = async (notification: AppNotification) => {
-    if (!notification.isRead) {
-      try {
-        await markRead(notification.id).unwrap();
-      } catch (err: unknown) {
-        message.error(getApiErrorMessage(err, 'Не вдалося позначити як прочитане'));
-      }
+  const setStatus = async (notification: AppNotification, status: NotificationReadStatus) => {
+    const request = status === 'READ' ? markRead : markUnread;
+    try {
+      await request(notification.id).unwrap();
+      message.success(status === 'READ' ? 'Позначено як прочитане' : 'Позначено як непрочитане');
+    } catch (err: unknown) {
+      message.error(
+        getApiErrorMessage(
+          err,
+          status === 'READ'
+            ? 'Не вдалося позначити як прочитане'
+            : 'Не вдалося позначити як непрочитане',
+        ),
+      );
     }
-    const path = resolveNotificationPath(notification, me?.role);
-    if (path) navigate(path);
   };
 
   const onMarkAll = async () => {
@@ -76,9 +82,15 @@ export const NotificationsPage = () => {
           <Title level={3} style={{ margin: 0 }}>
             Сповіщення
           </Title>
-          <Text type="secondary">In-App повідомлення про розклад, практику, тести та оплати</Text>
+          <Text type="secondary">
+            {data ? `Непрочитаних: ${data.unreadCount}` : 'Ваші сповіщення в цій автошколі'}
+          </Text>
         </Flex>
-        <Button loading={isMarkingAll} onClick={() => void onMarkAll()}>
+        <Button
+          loading={isMarkingAll}
+          disabled={(data?.unreadCount ?? 0) === 0}
+          onClick={() => void onMarkAll()}
+        >
           Позначити всі як прочитані
         </Button>
       </Flex>
@@ -113,43 +125,40 @@ export const NotificationsPage = () => {
         rowKey="id"
         rowSelection={rowSelection}
         loading={isLoading || isFetching}
-        dataSource={data?.notifications ?? []}
+        dataSource={data?.items ?? []}
         pagination={{
           current: page,
           pageSize: DEFAULT_TABLE_PAGE_SIZE,
-          total: data?.pagination?.total ?? data?.notifications.length ?? 0,
+          total: data?.pagination?.total ?? 0,
           onChange: setPage,
           showSizeChanger: false,
         }}
         onRow={(row) => ({
           onClick: () => void openNotification(row),
-          style: { cursor: 'pointer' },
+          style: { cursor: row.entity ? 'pointer' : 'default' },
         })}
         columns={[
           {
             title: 'Статус',
             key: 'read',
-            width: 120,
+            width: 140,
             render: (_, row) =>
-              row.isRead ? <Tag>Прочитано</Tag> : <Tag color="blue">Непрочитане</Tag>,
+              row.readStatus === 'READ' ? (
+                <Tag>Прочитано</Tag>
+              ) : (
+                <Tag color="blue">Непрочитане</Tag>
+              ),
           },
           {
             title: 'Тип',
             dataIndex: 'type',
-            width: 180,
+            width: 200,
             render: (value: string) => notificationTypeLabel(value),
           },
           {
-            title: 'Заголовок',
-            dataIndex: 'title',
-            render: (value: string, row) => (
-              <Flex vertical gap={2}>
-                <Text strong={!row.isRead}>{value}</Text>
-                <Text type="secondary" style={{ fontSize: 12 }}>
-                  {row.body}
-                </Text>
-              </Flex>
-            ),
+            title: 'Текст',
+            dataIndex: 'text',
+            render: (value: string, row) => <Text strong={row.readStatus === 'UNREAD'}>{value}</Text>,
           },
           {
             title: 'Дата',
@@ -162,16 +171,15 @@ export const NotificationsPage = () => {
             key: 'actions',
             width: 80,
             render: (_, row) => {
-              const canOpen = Boolean(resolveNotificationPath(row, me?.role));
+              const unread = row.readStatus === 'UNREAD';
               const items = [
-                ...(!row.isRead
-                  ? [{ key: 'read', icon: <CheckOutlined />, label: 'Прочитати' }]
-                  : []),
-                ...(canOpen
+                unread
+                  ? { key: 'read', icon: <CheckOutlined />, label: 'Прочитати' }
+                  : { key: 'unread', icon: <UndoOutlined />, label: 'Непрочитане' },
+                ...(row.entity
                   ? [{ key: 'open', icon: <EyeOutlined />, label: 'Відкрити' }]
                   : []),
               ];
-              if (items.length === 0) return null;
 
               return (
                 <Flex justify="end" onClick={(event) => event.stopPropagation()}>
@@ -180,16 +188,8 @@ export const NotificationsPage = () => {
                     menu={{
                       items,
                       onClick: ({ key }) => {
-                        if (key === 'read') {
-                          void markRead(row.id)
-                            .unwrap()
-                            .then(() => message.success('Позначено як прочитане'))
-                            .catch((err: unknown) =>
-                              message.error(
-                                getApiErrorMessage(err, 'Не вдалося позначити як прочитане'),
-                              ),
-                            );
-                        }
+                        if (key === 'read') void setStatus(row, 'READ');
+                        if (key === 'unread') void setStatus(row, 'UNREAD');
                         if (key === 'open') void openNotification(row);
                       },
                     }}
@@ -197,7 +197,7 @@ export const NotificationsPage = () => {
                     <Button
                       type="text"
                       icon={<EllipsisOutlined />}
-                      aria-label={`Дії для ${row.title}`}
+                      aria-label={`Дії для сповіщення ${notificationTypeLabel(row.type)}`}
                     />
                   </Dropdown>
                 </Flex>

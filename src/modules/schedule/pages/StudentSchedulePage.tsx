@@ -1,10 +1,17 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Alert, Button, Card, Flex, Skeleton, Tag, Typography } from 'antd';
 import { formatLessonTime } from '@/modules/dashboard/components/formatLessonTime';
 import { LESSON_STATUS_LABELS } from '@/modules/practice/constants';
-import { instructorCancelledText, personName } from '@/modules/practice/utils/practiceRules';
+import {
+  recentPracticeQuery,
+  upcomingPracticeQuery,
+  instructorCancelledText,
+  personName,
+} from '@/modules/practice/utils/practiceRules';
 import { ScheduleCalendar, type ScheduleEntry } from '@/modules/schedule/components/ScheduleCalendar';
 import { TheoryLessonContentModal } from '@/modules/schedule/components/TheoryLessonContentModal';
+import { wallClockInTimeZone } from '@/modules/schedule/utils/lessonTime';
 import { boundsForView, todayKey, type ScheduleViewMode } from '@/modules/schedule/utils/calendarRange';
 import {
   THEORY_FORMAT_COLORS,
@@ -39,15 +46,46 @@ const entryFromLesson = (lesson: ScheduleLessonItem): ScheduleEntry => {
 };
 
 export const StudentSchedulePage = () => {
+  const [searchParams] = useSearchParams();
+  const focusLessonId = searchParams.get('lesson');
   const [mode, setMode] = useState<ScheduleViewMode>('week');
   const [cursor, setCursor] = useState(() => todayKey('Europe/Kyiv'));
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [contentId, setContentId] = useState<string | null>(null);
   const bounds = useMemo(() => boundsForView(cursor, mode, 'Europe/Kyiv'), [cursor, mode]);
+  const focusRanges = useMemo(
+    () => ({
+      past: { ...recentPracticeQuery(), type: 'THEORY' as const },
+      future: { ...upcomingPracticeQuery(), type: 'THEORY' as const },
+    }),
+    [],
+  );
   const { data, isLoading, isError, refetch } = useGetMyLessonsQuery({
     ...bounds,
     includeCancelled: true,
   });
+  const focusPast = useGetMyLessonsQuery(focusRanges.past, { skip: !focusLessonId });
+  const focusFuture = useGetMyLessonsQuery(focusRanges.future, { skip: !focusLessonId });
+  const focusedLesson = useMemo(() => {
+    if (!focusLessonId) return null;
+    return (
+      [...(focusPast.data?.items ?? []), ...(focusFuture.data?.items ?? [])].find(
+        (item) => item.id === focusLessonId,
+      ) ?? null
+    );
+  }, [focusFuture.data, focusLessonId, focusPast.data]);
+  const focusMissing =
+    Boolean(focusLessonId) &&
+    focusPast.isSuccess &&
+    focusFuture.isSuccess &&
+    !focusedLesson;
+
+  useEffect(() => {
+    if (!focusedLesson) return;
+    const zone = focusPast.data?.timezone ?? focusFuture.data?.timezone ?? 'Europe/Kyiv';
+    setCursor(wallClockInTimeZone(focusedLesson.scheduledAt, zone).date);
+    setSelectedId(focusedLesson.id);
+  }, [focusFuture.data?.timezone, focusPast.data?.timezone, focusedLesson]);
   const timeZone = data?.timezone ?? 'Europe/Kyiv';
   const selected = data?.items.find((lesson) => lesson.id === selectedId) ?? null;
   const selectedTheoryFormat =
@@ -83,6 +121,13 @@ export const StudentSchedulePage = () => {
       <Title level={3} style={{ margin: 0 }}>
         Мій розклад
       </Title>
+      {focusMissing ? (
+        <Alert
+          type="info"
+          showIcon
+          title="Заняття зі сповіщення не знайдено в розкладі за останні два місяці"
+        />
+      ) : null}
       <Card>
         <ScheduleCalendar
           cursor={cursor}
