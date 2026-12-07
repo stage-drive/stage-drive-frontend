@@ -416,7 +416,7 @@ export const NotificationsPage = () => {
               resetSelection();
             }}
             showSizeChanger={false}
-            size={isMobile ? 'small' : 'default'}
+            size={isMobile ? 'small' : undefined}
           />
         </Flex>
       ) : null}
