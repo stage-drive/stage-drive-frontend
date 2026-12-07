@@ -1,5 +1,20 @@
 import { useState } from 'react';
-import { Alert, App, Button, Empty, Flex, Skeleton, Table, Tag, Typography } from 'antd';
+import {
+  Alert,
+  App,
+  Button,
+  Empty,
+  Flex,
+  Grid,
+  List,
+  Pagination,
+  Skeleton,
+  Table,
+  Tag,
+  Typography,
+  theme,
+} from 'antd';
+import type { TableColumnsType } from 'antd';
 import { PlusOutlined } from '@ant-design/icons';
 import {
   CreatePaymentModal,
@@ -32,7 +47,11 @@ export const StudentPaymentsTab = ({
   mode = 'view',
 }: StudentPaymentsTabProps) => {
   const { message } = App.useApp();
+  const screens = Grid.useBreakpoint();
+  const isMobile = !screens.md;
+  const { token } = theme.useToken();
   const [isOpen, setIsOpen] = useState(false);
+  const [page, setPage] = useState(1);
   const [viewPaymentId, setViewPaymentId] = useState<string | null>(null);
   const [editPaymentId, setEditPaymentId] = useState<string | null>(null);
   const { data, isLoading, isError } = useGetStudentPaymentsQuery(studentId, {
@@ -66,6 +85,68 @@ export const StudentPaymentsTab = ({
   if (isLoading) return <Skeleton active paragraph={{ rows: 4 }} />;
   if (isError || !data) return <Alert type="error" showIcon title="Не вдалося завантажити оплати" />;
 
+  const pagePayments = data.payments.slice(
+    (page - 1) * DEFAULT_TABLE_PAGE_SIZE,
+    page * DEFAULT_TABLE_PAGE_SIZE,
+  );
+
+  type PaymentRow = (typeof data.payments)[number];
+
+  const desktopColumns: TableColumnsType<PaymentRow> = [
+    { title: 'Призначення', dataIndex: 'purpose', ellipsis: true },
+    {
+      title: 'Сума',
+      key: 'amount',
+      render: (_, row) => `${row.amount} ${row.currency}`,
+    },
+    {
+      title: 'Статус',
+      dataIndex: 'status',
+      render: (status: keyof typeof PAYMENT_STATUS_LABELS) => (
+        <Tag color={PAYMENT_STATUS_COLORS[status]}>{PAYMENT_STATUS_LABELS[status]}</Tag>
+      ),
+    },
+    {
+      title: 'Дата',
+      dataIndex: 'paidAt',
+      responsive: ['md'],
+      render: (value: string | null) =>
+        value ? new Date(value).toLocaleDateString('uk-UA') : '—',
+    },
+    {
+      title: 'Коментар',
+      dataIndex: 'comment',
+      responsive: ['lg'],
+      ellipsis: true,
+      render: (value: string | null | undefined) => value || '—',
+    },
+    {
+      title: 'Дії',
+      key: 'actions',
+      width: 80,
+      render: (_: unknown, row: PaymentRow) => (
+        <PaymentRowActions
+          label={row.purpose}
+          canManage={canManage}
+          canMarkPaid={canManage && row.status === 'NOT_PAID'}
+          onView={() => setViewPaymentId(row.id)}
+          onEdit={() => setEditPaymentId(row.id)}
+          onMarkPaid={() => {
+            void updateStatus({
+              id: row.id,
+              body: { status: 'PAID' },
+            })
+              .unwrap()
+              .then(() => message.success('Позначено як оплачено'))
+              .catch((err: unknown) =>
+                message.error(getApiErrorMessage(err, 'Не вдалося змінити статус')),
+              );
+          }}
+        />
+      ),
+    },
+  ];
+
   return (
     <Flex vertical gap={16}>
       <Flex align="center" justify="space-between" gap={12} wrap>
@@ -84,68 +165,97 @@ export const StudentPaymentsTab = ({
 
       {data.payments.length === 0 ? (
         <Empty description="Немає даних про оплату" />
+      ) : isMobile ? (
+        <Flex vertical gap={8} style={{ width: '100%', minWidth: 0 }}>
+          <List
+            split={false}
+            dataSource={pagePayments}
+            renderItem={(row) => (
+              <List.Item style={{ padding: '0 0 8px', border: 'none' }}>
+                <div
+                  style={{
+                    width: '100%',
+                    minWidth: 0,
+                    padding: '12px 14px',
+                    borderRadius: 12,
+                    border: `1px solid ${token.colorBorderSecondary}`,
+                    background: token.colorBgContainer,
+                    boxSizing: 'border-box',
+                  }}
+                >
+                  <Flex justify="space-between" gap={8} align="flex-start">
+                    <Flex vertical gap={6} style={{ minWidth: 0, flex: 1 }}>
+                      <Flex justify="space-between" gap={8} align="start">
+                        <Text strong style={{ wordBreak: 'break-word', minWidth: 0 }}>
+                          {row.purpose}
+                        </Text>
+                        <Text style={{ whiteSpace: 'nowrap', flexShrink: 0 }}>
+                          {row.amount} {row.currency}
+                        </Text>
+                      </Flex>
+                      <Flex justify="space-between" gap={8} align="center" wrap>
+                        <Tag color={PAYMENT_STATUS_COLORS[row.status]} style={{ marginInlineEnd: 0 }}>
+                          {PAYMENT_STATUS_LABELS[row.status]}
+                        </Tag>
+                        <Text type="secondary" style={{ fontSize: 12 }}>
+                          {row.paidAt
+                            ? new Date(row.paidAt).toLocaleDateString('uk-UA')
+                            : '—'}
+                        </Text>
+                      </Flex>
+                      {row.comment ? (
+                        <Text type="secondary" style={{ fontSize: 12 }}>
+                          {row.comment}
+                        </Text>
+                      ) : null}
+                    </Flex>
+                    <PaymentRowActions
+                      label={row.purpose}
+                      canManage={canManage}
+                      canMarkPaid={canManage && row.status === 'NOT_PAID'}
+                      onView={() => setViewPaymentId(row.id)}
+                      onEdit={() => setEditPaymentId(row.id)}
+                      onMarkPaid={() => {
+                        void updateStatus({
+                          id: row.id,
+                          body: { status: 'PAID' },
+                        })
+                          .unwrap()
+                          .then(() => message.success('Позначено як оплачено'))
+                          .catch((err: unknown) =>
+                            message.error(getApiErrorMessage(err, 'Не вдалося змінити статус')),
+                          );
+                      }}
+                    />
+                  </Flex>
+                </div>
+              </List.Item>
+            )}
+          />
+          {data.payments.length > DEFAULT_TABLE_PAGE_SIZE ? (
+            <Flex justify="center">
+              <Pagination
+                current={page}
+                pageSize={DEFAULT_TABLE_PAGE_SIZE}
+                total={data.payments.length}
+                size="small"
+                showSizeChanger={false}
+                onChange={setPage}
+              />
+            </Flex>
+          ) : null}
+        </Flex>
       ) : (
         <Table
           rowKey="id"
+          tableLayout="fixed"
           rowSelection={rowSelection}
           pagination={{
             pageSize: DEFAULT_TABLE_PAGE_SIZE,
             showSizeChanger: false,
           }}
           dataSource={data.payments}
-          columns={[
-            { title: 'Призначення', dataIndex: 'purpose' },
-            {
-              title: 'Сума',
-              key: 'amount',
-              render: (_, row) => `${row.amount} ${row.currency}`,
-            },
-            {
-              title: 'Статус',
-              dataIndex: 'status',
-              render: (status: keyof typeof PAYMENT_STATUS_LABELS) => (
-                <Tag color={PAYMENT_STATUS_COLORS[status]}>
-                  {PAYMENT_STATUS_LABELS[status]}
-                </Tag>
-              ),
-            },
-            {
-              title: 'Дата',
-              dataIndex: 'paidAt',
-              render: (value: string | null) =>
-                value ? new Date(value).toLocaleDateString('uk-UA') : '—',
-            },
-            {
-              title: 'Коментар',
-              dataIndex: 'comment',
-              render: (value: string | null | undefined) => value || '—',
-            },
-            {
-              title: 'Дії',
-              key: 'actions',
-              width: 80,
-              render: (_: unknown, row: (typeof data.payments)[number]) => (
-                <PaymentRowActions
-                  label={row.purpose}
-                  canManage={canManage}
-                  canMarkPaid={canManage && row.status === 'NOT_PAID'}
-                  onView={() => setViewPaymentId(row.id)}
-                  onEdit={() => setEditPaymentId(row.id)}
-                  onMarkPaid={() => {
-                    void updateStatus({
-                      id: row.id,
-                      body: { status: 'PAID' },
-                    })
-                      .unwrap()
-                      .then(() => message.success('Позначено як оплачено'))
-                      .catch((err: unknown) =>
-                        message.error(getApiErrorMessage(err, 'Не вдалося змінити статус')),
-                      );
-                  }}
-                />
-              ),
-            },
-          ]}
+          columns={desktopColumns}
         />
       )}
 

@@ -8,12 +8,17 @@ import {
   Dropdown,
   Flex,
   Form,
+  Grid,
   Input,
+  List,
   Modal,
+  Pagination,
   Table,
   Tag,
   Typography,
+  theme,
 } from 'antd';
+import type { TableColumnsType } from 'antd';
 import {
   CloudUploadOutlined,
   EditOutlined,
@@ -28,10 +33,7 @@ import {
   COURSE_STATUS_COLORS,
   COURSE_STATUS_LABELS,
 } from '@/modules/courses/constants';
-import {
-  DEFAULT_TABLE_PAGE_SIZE,
-  useTableSelection,
-} from '@/shared/hooks/useTableSelection';
+import { DEFAULT_TABLE_PAGE_SIZE, useTableSelection } from '@/shared/hooks/useTableSelection';
 import { getApiErrorMessage } from '@/shared/utils/apiError';
 import {
   useCreateCourseMutation,
@@ -60,10 +62,14 @@ export const CoursesPage = ({
 }: CoursesPageProps) => {
   const navigate = useNavigate();
   const { message, modal } = App.useApp();
+  const screens = Grid.useBreakpoint();
+  const isMobile = !screens.md;
+  const { token } = theme.useToken();
   const { rowSelection } = useTableSelection();
   const [form] = Form.useForm<{ name: string; description?: string }>();
   const [isOpen, setIsOpen] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
+  const [page, setPage] = useState(1);
   // ADMIN: GET /courses. TEACHER: курси зі своїх груп (GET /courses дає 403).
   const adminCourses = useGetCoursesQuery(undefined, { skip: mode !== 'manage' });
   const teacherCourses = useGetMyTeachingCoursesQuery(undefined, { skip: mode === 'manage' });
@@ -79,6 +85,105 @@ export const CoursesPage = ({
   const courses = (data?.courses ?? []).filter(
     (course) => showArchived || course.status !== 'ARCHIVED',
   );
+  const pageCourses = courses.slice(
+    (page - 1) * DEFAULT_TABLE_PAGE_SIZE,
+    page * DEFAULT_TABLE_PAGE_SIZE,
+  );
+
+  const openActions = (row: CourseListItem) => {
+    const isArchived = row.status === 'ARCHIVED';
+    return (
+      <Dropdown
+        trigger={['click']}
+        menu={{
+          items: [
+            {
+              key: 'open',
+              icon: canOpenEditor ? <EditOutlined /> : <EyeOutlined />,
+              label: canOpenEditor ? 'Відкрити курс' : 'Переглянути',
+            },
+            ...(canPublish && !isArchived
+              ? [
+                  {
+                    key: 'publication',
+                    icon:
+                      row.publicationStatus === 'PUBLISHED' ? (
+                        <StopOutlined />
+                      ) : (
+                        <CloudUploadOutlined />
+                      ),
+                    label:
+                      row.publicationStatus === 'PUBLISHED'
+                        ? 'Зняти з публікації'
+                        : 'Опублікувати',
+                  },
+                ]
+              : []),
+            ...(canArchive && !isArchived
+              ? [
+                  {
+                    key: 'archive',
+                    icon: <StopOutlined />,
+                    danger: true,
+                    label: 'Архівувати',
+                  },
+                ]
+              : []),
+          ],
+          onClick: ({ key }) => {
+            if (key === 'open') navigate(`${cardPathPrefix}/${row.id}`);
+            if (key === 'publication') void togglePublication(row);
+            if (key === 'archive') archiveCourse(row);
+          },
+        }}
+      >
+        <Button
+          type="text"
+          icon={<EllipsisOutlined />}
+          aria-label={`Дії для ${row.name}`}
+        />
+      </Dropdown>
+    );
+  };
+
+  const desktopColumns: TableColumnsType<CourseListItem> = [
+    {
+      title: 'Назва',
+      dataIndex: 'name',
+      ellipsis: true,
+      render: (name: string, row) => (
+        <Link to={`${cardPathPrefix}/${row.id}`}>
+          {name}
+          <Text type="secondary" style={{ display: 'block', fontSize: 12 }}>
+            Відкрити → теми та уроки
+          </Text>
+        </Link>
+      ),
+    },
+    {
+      title: 'Статус',
+      dataIndex: 'status',
+      render: (status: CourseStatus) => (
+        <Tag color={COURSE_STATUS_COLORS[status]}>{COURSE_STATUS_LABELS[status]}</Tag>
+      ),
+    },
+    {
+      title: 'Публікація',
+      dataIndex: 'publicationStatus',
+      responsive: ['md'],
+      render: (value: CoursePublicationStatus) => (
+        <Tag color={COURSE_PUBLICATION_COLORS[value]}>{COURSE_PUBLICATION_LABELS[value]}</Tag>
+      ),
+    },
+    {
+      title: 'Дії',
+      key: 'actions',
+      width: 80,
+      render: (_: unknown, row: CourseListItem) => (
+        <Flex justify="end">{openActions(row)}</Flex>
+      ),
+    },
+  ];
 
   const onCreate = async (values: { name: string; description?: string }) => {
     try {
@@ -155,117 +260,101 @@ export const CoursesPage = ({
       {mode === 'manage' ? (
         <Checkbox
           checked={showArchived}
-          onChange={(event) => setShowArchived(event.target.checked)}
+          onChange={(event) => {
+            setShowArchived(event.target.checked);
+            setPage(1);
+          }}
         >
           Показати архів
         </Checkbox>
       ) : null}
 
-      <Table
-        rowKey="id"
-        rowSelection={rowSelection}
-        loading={isLoading || isFetching}
-        dataSource={courses}
-        locale={{ emptyText: showArchived ? 'Курсів поки немає' : 'Немає активних курсів' }}
-        pagination={{
-          pageSize: DEFAULT_TABLE_PAGE_SIZE,
-          showSizeChanger: false,
-        }}
-        columns={[
-          {
-            title: 'Назва',
-            dataIndex: 'name',
-            render: (name: string, row) => (
-              <Link to={`${cardPathPrefix}/${row.id}`}>
-                {name}
-                <Text type="secondary" style={{ display: 'block', fontSize: 12 }}>
-                  Відкрити → теми та уроки
-                </Text>
-              </Link>
-            ),
-          },
-          {
-            title: 'Статус',
-            dataIndex: 'status',
-            render: (status: CourseStatus) => (
-              <Tag color={COURSE_STATUS_COLORS[status]}>
-                {COURSE_STATUS_LABELS[status]}
-              </Tag>
-            ),
-          },
-          {
-            title: 'Публікація',
-            dataIndex: 'publicationStatus',
-            render: (value: CoursePublicationStatus) => (
-              <Tag color={COURSE_PUBLICATION_COLORS[value]}>
-                {COURSE_PUBLICATION_LABELS[value]}
-              </Tag>
-            ),
-          },
-          {
-            title: 'Дії',
-            key: 'actions',
-            width: 80,
-            render: (_: unknown, row: CourseListItem) => {
-              const isArchived = row.status === 'ARCHIVED';
-              return (
-                <Flex justify="end">
-                  <Dropdown
-                    trigger={['click']}
-                    menu={{
-                      items: [
-                        {
-                          key: 'open',
-                          icon: canOpenEditor ? <EditOutlined /> : <EyeOutlined />,
-                          label: canOpenEditor ? 'Відкрити курс' : 'Переглянути',
-                        },
-                        ...(canPublish && !isArchived
-                          ? [
-                              {
-                                key: 'publication',
-                                icon:
-                                  row.publicationStatus === 'PUBLISHED' ? (
-                                    <StopOutlined />
-                                  ) : (
-                                    <CloudUploadOutlined />
-                                  ),
-                                label:
-                                  row.publicationStatus === 'PUBLISHED'
-                                    ? 'Зняти з публікації'
-                                    : 'Опублікувати',
-                              },
-                            ]
-                          : []),
-                        ...(canArchive && !isArchived
-                          ? [
-                              {
-                                key: 'archive',
-                                icon: <StopOutlined />,
-                                danger: true,
-                                label: 'Архівувати',
-                              },
-                            ]
-                          : []),
-                      ],
-                      onClick: ({ key }) => {
-                        if (key === 'open') navigate(`${cardPathPrefix}/${row.id}`);
-                        if (key === 'publication') void togglePublication(row);
-                        if (key === 'archive') archiveCourse(row);
-                      },
-                    }}
-                  >
-                    <Button
-                      type="text"
-                      icon={<EllipsisOutlined />}
-                      aria-label={`Дії для ${row.name}`}
-                    />
-                  </Dropdown>
-                </Flex>
-              );
-            },
-          },
-        ]}
-      />
+      {isMobile ? (
+        <Flex vertical gap={8} style={{ width: '100%', minWidth: 0 }}>
+          <List
+            loading={isLoading || isFetching}
+            split={false}
+            dataSource={pageCourses}
+            locale={{
+              emptyText: showArchived ? 'Курсів поки немає' : 'Немає активних курсів',
+            }}
+            renderItem={(row) => (
+              <List.Item style={{ padding: '0 0 8px', border: 'none' }}>
+                <div
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => navigate(`${cardPathPrefix}/${row.id}`)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                      event.preventDefault();
+                      navigate(`${cardPathPrefix}/${row.id}`);
+                    }
+                  }}
+                  style={{
+                    width: '100%',
+                    minWidth: 0,
+                    padding: '12px 14px',
+                    borderRadius: 12,
+                    border: `1px solid ${token.colorBorderSecondary}`,
+                    background: token.colorBgContainer,
+                    boxSizing: 'border-box',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <Flex justify="space-between" gap={8} align="flex-start">
+                    <Flex vertical gap={6} style={{ minWidth: 0, flex: 1 }}>
+                      <Text strong style={{ wordBreak: 'break-word' }}>
+                        {row.name}
+                      </Text>
+                      <Flex gap={6} wrap>
+                        <Tag
+                          color={COURSE_STATUS_COLORS[row.status]}
+                          style={{ marginInlineEnd: 0 }}
+                        >
+                          {COURSE_STATUS_LABELS[row.status]}
+                        </Tag>
+                        <Tag
+                          color={COURSE_PUBLICATION_COLORS[row.publicationStatus]}
+                          style={{ marginInlineEnd: 0 }}
+                        >
+                          {COURSE_PUBLICATION_LABELS[row.publicationStatus]}
+                        </Tag>
+                      </Flex>
+                    </Flex>
+                    <div onClick={(event) => event.stopPropagation()}>{openActions(row)}</div>
+                  </Flex>
+                </div>
+              </List.Item>
+            )}
+          />
+          {courses.length > DEFAULT_TABLE_PAGE_SIZE ? (
+            <Flex justify="center">
+              <Pagination
+                current={page}
+                pageSize={DEFAULT_TABLE_PAGE_SIZE}
+                total={courses.length}
+                size="small"
+                showSizeChanger={false}
+                onChange={setPage}
+              />
+            </Flex>
+          ) : null}
+        </Flex>
+      ) : (
+        <Table
+          rowKey="id"
+          tableLayout="fixed"
+          rowSelection={rowSelection}
+          loading={isLoading || isFetching}
+          dataSource={courses}
+          locale={{ emptyText: showArchived ? 'Курсів поки немає' : 'Немає активних курсів' }}
+          pagination={{
+            pageSize: DEFAULT_TABLE_PAGE_SIZE,
+            showSizeChanger: false,
+          }}
+          columns={desktopColumns}
+        />
+      )}
 
       <Modal
         centered

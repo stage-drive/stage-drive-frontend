@@ -81,7 +81,7 @@ export const AdminDashboardPage = () => {
         logoUrl={data.organization.logoUrl}
         organizationName={data.organization.name}
         extra={
-          <Button type="primary" onClick={() => navigate(primaryTo)}>
+          <Button type="primary" block onClick={() => navigate(primaryTo)}>
             {primaryLabel}
           </Button>
         }

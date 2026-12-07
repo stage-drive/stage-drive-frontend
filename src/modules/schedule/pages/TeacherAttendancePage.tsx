@@ -7,13 +7,18 @@ import {
   Button,
   Card,
   Flex,
+  Grid,
+  List,
+  Pagination,
   Radio,
   Select,
   Skeleton,
   Table,
   Tag,
   Typography,
+  theme,
 } from 'antd';
+import type { TableColumnsType } from 'antd';
 import { formatLessonTime } from '@/modules/dashboard/components/formatLessonTime';
 import { LESSON_STATUS_LABELS } from '@/modules/practice/constants';
 import {
@@ -65,7 +70,11 @@ export const TeacherAttendancePage = () => {
   const { lessonId: routeLessonId } = useParams<{ lessonId?: string }>();
   const navigate = useNavigate();
   const { message } = App.useApp();
+  const screens = Grid.useBreakpoint();
+  const isMobile = !screens.md;
+  const { token } = theme.useToken();
   const { rowSelection } = useTableSelection();
+  const [attendancePage, setAttendancePage] = useState(1);
   const range = useMemo(() => attendanceRange(), []);
   const [marks, setMarks] = useState<Record<string, JournalMark | undefined>>({});
 
@@ -128,8 +137,78 @@ export const TeacherAttendancePage = () => {
   );
 
   const onSelectLesson = (id: string) => {
+    setAttendancePage(1);
     navigate(`/teacher/attendance/${id}`);
   };
+
+  const groupName =
+    selectedLesson?.group.name ?? attendanceQuery.data?.lesson.group.name ?? '—';
+
+  const renderMark = (row: LessonAttendanceStudent) => {
+    const current = marks[row.id];
+    const canEdit = editable && row.enrollmentStatus === 'ACTIVE';
+    if (!canEdit) {
+      return current ? (
+        <Tag color={STATUS_COLOR[current]}>{STATUS_LABEL[current]}</Tag>
+      ) : (
+        <Text type="secondary">—</Text>
+      );
+    }
+    return (
+      <Radio.Group
+        optionType="button"
+        buttonStyle="solid"
+        size="small"
+        value={current}
+        options={ATTENDANCE_OPTIONS}
+        onChange={(event) =>
+          setMarks((prev) => ({
+            ...prev,
+            [row.id]: event.target.value as JournalMark,
+          }))
+        }
+      />
+    );
+  };
+
+  const pageStudents = students.slice(
+    (attendancePage - 1) * DEFAULT_TABLE_PAGE_SIZE,
+    attendancePage * DEFAULT_TABLE_PAGE_SIZE,
+  );
+
+  const desktopColumns: TableColumnsType<LessonAttendanceStudent> = [
+    {
+      title: 'Студент',
+      key: 'name',
+      ellipsis: true,
+      render: (_, row) => (
+        <Text>
+          {row.lastName} {row.firstName}
+        </Text>
+      ),
+    },
+    {
+      title: 'Група',
+      key: 'group',
+      width: 160,
+      responsive: ['lg'],
+      render: () => groupName,
+    },
+    {
+      title: 'Статус у групі',
+      dataIndex: 'enrollmentStatus',
+      width: 140,
+      responsive: ['md'],
+      render: (value: LessonAttendanceStudent['enrollmentStatus']) =>
+        value === 'ACTIVE' ? <Tag color="blue">Активний</Tag> : <Tag>{value ?? '—'}</Tag>,
+    },
+    {
+      title: 'Відмітка',
+      key: 'mark',
+      width: 280,
+      render: (_, row) => renderMark(row),
+    },
+  ];
 
   const onSave = async () => {
     if (!lessonId) return;
@@ -264,75 +343,74 @@ export const TeacherAttendancePage = () => {
               style={{ marginBottom: 16 }}
             />
           ) : null}
-          <Table<LessonAttendanceStudent>
-            rowKey="id"
-            rowSelection={rowSelection}
-            pagination={{
-              pageSize: DEFAULT_TABLE_PAGE_SIZE,
-              showSizeChanger: false,
-            }}
-            dataSource={students}
-            locale={{ emptyText: 'У групі немає студентів' }}
-            columns={[
-              {
-                title: 'Студент',
-                key: 'name',
-                render: (_, row) => (
-                  <Text>
-                    {row.lastName} {row.firstName}
-                  </Text>
-                ),
-              },
-              {
-                title: 'Група',
-                key: 'group',
-                width: 160,
-                render: () => selectedLesson?.group.name ?? attendanceQuery.data?.lesson.group.name ?? '—',
-              },
-              {
-                title: 'Статус у групі',
-                dataIndex: 'enrollmentStatus',
-                width: 140,
-                render: (value: LessonAttendanceStudent['enrollmentStatus']) =>
-                  value === 'ACTIVE' ? (
-                    <Tag color="blue">Активний</Tag>
-                  ) : (
-                    <Tag>{value ?? '—'}</Tag>
-                  ),
-              },
-              {
-                title: 'Відмітка',
-                key: 'mark',
-                width: 280,
-                render: (_, row) => {
-                  const current = marks[row.id];
-                  const canEdit = editable && row.enrollmentStatus === 'ACTIVE';
-                  if (!canEdit) {
-                    return current ? (
-                      <Tag color={STATUS_COLOR[current]}>{STATUS_LABEL[current]}</Tag>
-                    ) : (
-                      <Text type="secondary">—</Text>
-                    );
-                  }
-                  return (
-                    <Radio.Group
-                      optionType="button"
-                      buttonStyle="solid"
-                      size="small"
-                      value={current}
-                      options={ATTENDANCE_OPTIONS}
-                      onChange={(event) =>
-                        setMarks((prev) => ({
-                          ...prev,
-                          [row.id]: event.target.value as JournalMark,
-                        }))
-                      }
-                    />
-                  );
-                },
-              },
-            ]}
-          />
+          {isMobile ? (
+            <Flex vertical gap={8} style={{ width: '100%', minWidth: 0 }}>
+              <List
+                split={false}
+                dataSource={pageStudents}
+                locale={{ emptyText: 'У групі немає студентів' }}
+                renderItem={(row) => (
+                  <List.Item style={{ padding: '0 0 8px', border: 'none' }}>
+                    <div
+                      style={{
+                        width: '100%',
+                        minWidth: 0,
+                        padding: '12px 14px',
+                        borderRadius: 12,
+                        border: `1px solid ${token.colorBorderSecondary}`,
+                        background: token.colorBgContainer,
+                        boxSizing: 'border-box',
+                      }}
+                    >
+                      <Flex vertical gap={8} style={{ minWidth: 0 }}>
+                        <Flex justify="space-between" gap={8} align="flex-start" wrap>
+                          <Text strong style={{ wordBreak: 'break-word' }}>
+                            {row.lastName} {row.firstName}
+                          </Text>
+                          {row.enrollmentStatus === 'ACTIVE' ? (
+                            <Tag color="blue" style={{ marginInlineEnd: 0 }}>
+                              Активний
+                            </Tag>
+                          ) : (
+                            <Tag style={{ marginInlineEnd: 0 }}>{row.enrollmentStatus ?? '—'}</Tag>
+                          )}
+                        </Flex>
+                        <Text type="secondary" style={{ fontSize: 12 }}>
+                          {groupName}
+                        </Text>
+                        {renderMark(row)}
+                      </Flex>
+                    </div>
+                  </List.Item>
+                )}
+              />
+              {students.length > DEFAULT_TABLE_PAGE_SIZE ? (
+                <Flex justify="center">
+                  <Pagination
+                    current={attendancePage}
+                    pageSize={DEFAULT_TABLE_PAGE_SIZE}
+                    total={students.length}
+                    size="small"
+                    showSizeChanger={false}
+                    onChange={setAttendancePage}
+                  />
+                </Flex>
+              ) : null}
+            </Flex>
+          ) : (
+            <Table<LessonAttendanceStudent>
+              rowKey="id"
+              tableLayout="fixed"
+              rowSelection={rowSelection}
+              pagination={{
+                pageSize: DEFAULT_TABLE_PAGE_SIZE,
+                showSizeChanger: false,
+              }}
+              dataSource={students}
+              locale={{ emptyText: 'У групі немає студентів' }}
+              columns={desktopColumns}
+            />
+          )}
         </Card>
       )}
     </Flex>
