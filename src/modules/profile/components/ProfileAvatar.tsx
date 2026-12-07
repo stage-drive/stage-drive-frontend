@@ -1,14 +1,14 @@
 import type { FC } from 'react';
-import { Avatar, Button, Card, Flex, Space, Tag, Typography, Upload, theme } from 'antd';
+import { Button, Card, Flex, Space, Tag, Typography, Upload, theme } from 'antd';
 import type { UploadProps } from 'antd';
-import { DeleteOutlined, UploadOutlined, UserOutlined } from '@ant-design/icons';
+import { DeleteOutlined, UploadOutlined } from '@ant-design/icons';
 import {
   ACCOUNT_STATUS_COLORS,
   ACCOUNT_STATUS_LABELS,
 } from '@/modules/students/constants';
 import type { StudentAccountStatus } from '@/store/api/endpoints/studentsApi';
 import type { UserRole } from '@/store/api/types';
-import { resolveMediaUrl } from '@/shared/utils/resolveMediaUrl';
+import { SafeAvatar } from '@/shared/components/SafeAvatar';
 
 const { Text, Title } = Typography;
 
@@ -63,10 +63,10 @@ export const ProfileAvatar: FC<ProfileAvatarProps> = ({
       styles={{ body: { padding: '10px 14px' } }}
     >
       <Flex align="center" gap={12} wrap>
-        <Avatar
+        <SafeAvatar
           size={64}
-          src={resolveMediaUrl(avatarUrl)}
-          icon={<UserOutlined />}
+          src={avatarUrl}
+          name={`${firstName} ${lastName}`}
           style={{ backgroundColor: token.colorPrimary, flex: 'none' }}
         />
         <Flex vertical gap={2} style={{ minWidth: 0, flex: 1 }}>

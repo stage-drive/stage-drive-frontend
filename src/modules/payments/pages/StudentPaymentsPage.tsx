@@ -67,6 +67,7 @@ export const StudentPaymentsPage = () => {
         <Table
           rowKey="id"
           rowSelection={rowSelection}
+          scroll={{ x: 640 }}
           pagination={{
             current: page,
             pageSize: DEFAULT_TABLE_PAGE_SIZE,

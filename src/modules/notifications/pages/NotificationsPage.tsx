@@ -5,12 +5,19 @@ import {
   Button,
   Dropdown,
   Flex,
+  Popconfirm,
   Segmented,
   Table,
   Tag,
   Typography,
 } from 'antd';
-import { CheckOutlined, EllipsisOutlined, EyeOutlined, UndoOutlined } from '@ant-design/icons';
+import {
+  CheckOutlined,
+  DeleteOutlined,
+  EllipsisOutlined,
+  EyeOutlined,
+  UndoOutlined,
+} from '@ant-design/icons';
 import { notificationTypeLabel } from '@/modules/notifications/constants';
 import { useOpenNotification } from '@/modules/notifications/utils/useOpenNotification';
 import {
@@ -20,6 +27,9 @@ import {
 import { getApiErrorMessage } from '@/shared/utils/apiError';
 import { useGetMeQuery } from '@/store/api/endpoints/authApi';
 import {
+  useClearAllNotificationsMutation,
+  useDeleteNotificationMutation,
+  useDeleteNotificationsMutation,
   useGetNotificationsQuery,
   useMarkAllNotificationsReadMutation,
   useMarkNotificationReadMutation,
@@ -35,7 +45,7 @@ type FilterValue = 'ALL' | NotificationReadStatus;
 export const NotificationsPage = () => {
   const { message } = App.useApp();
   const { data: me } = useGetMeQuery();
-  const { rowSelection } = useTableSelection();
+  const { selectedRowKeys, rowSelection, clearSelection } = useTableSelection();
   const [filter, setFilter] = useState<FilterValue>('ALL');
   const [page, setPage] = useState(1);
   const openNotification = useOpenNotification(me?.role);
@@ -48,6 +58,13 @@ export const NotificationsPage = () => {
   const [markRead] = useMarkNotificationReadMutation();
   const [markUnread] = useMarkNotificationUnreadMutation();
   const [markAllRead, { isLoading: isMarkingAll }] = useMarkAllNotificationsReadMutation();
+  const [deleteSelected, { isLoading: isDeletingSelected }] =
+    useDeleteNotificationsMutation();
+  const [clearAll, { isLoading: isClearing }] = useClearAllNotificationsMutation();
+  const [deleteOne, { isLoading: isDeletingOne }] = useDeleteNotificationMutation();
+
+  const selectedCount = selectedRowKeys.length;
+  const totalCount = data?.pagination?.total ?? 0;
 
   const setStatus = async (notification: AppNotification, status: NotificationReadStatus) => {
     const request = status === 'READ' ? markRead : markUnread;
@@ -75,6 +92,48 @@ export const NotificationsPage = () => {
     }
   };
 
+  const onDeleteSelected = async () => {
+    try {
+      const result = await deleteSelected(selectedRowKeys.map(String)).unwrap();
+      clearSelection();
+      message.success(
+        result.deleted > 0
+          ? `Видалено сповіщень: ${result.deleted}`
+          : 'Нічого не видалено',
+      );
+      if ((data?.items.length ?? 0) <= selectedCount && page > 1) {
+        setPage((prev) => Math.max(1, prev - 1));
+      }
+    } catch (err: unknown) {
+      message.error(getApiErrorMessage(err, 'Не вдалося видалити вибрані сповіщення'));
+    }
+  };
+
+  const onClearAll = async () => {
+    try {
+      const result = await clearAll().unwrap();
+      clearSelection();
+      setPage(1);
+      message.success(
+        result.deleted > 0
+          ? `Очищено сповіщень: ${result.deleted}`
+          : 'Список уже порожній',
+      );
+    } catch (err: unknown) {
+      message.error(getApiErrorMessage(err, 'Не вдалося очистити сповіщення'));
+    }
+  };
+
+  const onDeleteOne = async (notification: AppNotification) => {
+    try {
+      await deleteOne(notification.id).unwrap();
+      clearSelection();
+      message.success('Сповіщення видалено');
+    } catch (err: unknown) {
+      message.error(getApiErrorMessage(err, 'Не вдалося видалити сповіщення'));
+    }
+  };
+
   return (
     <Flex vertical gap={16}>
       <Flex align="center" justify="space-between" gap={12} wrap>
@@ -86,13 +145,46 @@ export const NotificationsPage = () => {
             {data ? `Непрочитаних: ${data.unreadCount}` : 'Ваші сповіщення в цій автошколі'}
           </Text>
         </Flex>
-        <Button
-          loading={isMarkingAll}
-          disabled={(data?.unreadCount ?? 0) === 0}
-          onClick={() => void onMarkAll()}
-        >
-          Позначити всі як прочитані
-        </Button>
+        <Flex gap={8} wrap>
+          <Popconfirm
+            title="Видалити вибрані сповіщення?"
+            description={`Буде видалено: ${selectedCount}`}
+            okText="Видалити"
+            cancelText="Скасувати"
+            okButtonProps={{ danger: true, loading: isDeletingSelected }}
+            disabled={selectedCount === 0}
+            onConfirm={() => void onDeleteSelected()}
+          >
+            <Button
+              danger
+              icon={<DeleteOutlined />}
+              disabled={selectedCount === 0}
+              loading={isDeletingSelected}
+            >
+              Видалити вибрані{selectedCount > 0 ? ` (${selectedCount})` : ''}
+            </Button>
+          </Popconfirm>
+          <Popconfirm
+            title="Очистити всі сповіщення?"
+            description="Усі ваші сповіщення буде видалено без відновлення."
+            okText="Очистити"
+            cancelText="Скасувати"
+            okButtonProps={{ danger: true, loading: isClearing }}
+            disabled={totalCount === 0}
+            onConfirm={() => void onClearAll()}
+          >
+            <Button danger disabled={totalCount === 0} loading={isClearing}>
+              Очистити всі
+            </Button>
+          </Popconfirm>
+          <Button
+            loading={isMarkingAll}
+            disabled={(data?.unreadCount ?? 0) === 0}
+            onClick={() => void onMarkAll()}
+          >
+            Позначити всі як прочитані
+          </Button>
+        </Flex>
       </Flex>
 
       {error ? (
@@ -113,6 +205,7 @@ export const NotificationsPage = () => {
         onChange={(value) => {
           setFilter(value as FilterValue);
           setPage(1);
+          clearSelection();
         }}
         options={[
           { label: 'Усі', value: 'ALL' },
@@ -124,13 +217,16 @@ export const NotificationsPage = () => {
       <Table
         rowKey="id"
         rowSelection={rowSelection}
-        loading={isLoading || isFetching}
+        loading={isLoading || isFetching || isDeletingOne}
         dataSource={data?.items ?? []}
         pagination={{
           current: page,
           pageSize: DEFAULT_TABLE_PAGE_SIZE,
-          total: data?.pagination?.total ?? 0,
-          onChange: setPage,
+          total: totalCount,
+          onChange: (nextPage) => {
+            setPage(nextPage);
+            clearSelection();
+          },
           showSizeChanger: false,
         }}
         onRow={(row) => ({
@@ -158,7 +254,9 @@ export const NotificationsPage = () => {
           {
             title: 'Текст',
             dataIndex: 'text',
-            render: (value: string, row) => <Text strong={row.readStatus === 'UNREAD'}>{value}</Text>,
+            render: (value: string, row) => (
+              <Text strong={row.readStatus === 'UNREAD'}>{value}</Text>
+            ),
           },
           {
             title: 'Дата',
@@ -179,6 +277,12 @@ export const NotificationsPage = () => {
                 ...(row.entity
                   ? [{ key: 'open', icon: <EyeOutlined />, label: 'Відкрити' }]
                   : []),
+                {
+                  key: 'delete',
+                  icon: <DeleteOutlined />,
+                  label: 'Видалити',
+                  danger: true,
+                },
               ];
 
               return (
@@ -191,6 +295,7 @@ export const NotificationsPage = () => {
                         if (key === 'read') void setStatus(row, 'READ');
                         if (key === 'unread') void setStatus(row, 'UNREAD');
                         if (key === 'open') void openNotification(row);
+                        if (key === 'delete') void onDeleteOne(row);
                       },
                     }}
                   >

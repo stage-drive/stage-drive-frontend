@@ -44,10 +44,47 @@ export interface CourseLessonTestSummary {
   status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
   passed?: boolean;
   attemptsUsed?: number;
-  attemptsLeft?: number;
+  attemptsLeft?: number | null;
+  maxAttempts?: number | null;
+  openAttemptId?: string | null;
+  nextAttemptAvailable?: boolean;
+  lockedNextUntilPassed?: boolean;
+  /** Нормалізовано з nextAttemptAvailable. */
   canStart?: boolean;
   requiresLessonRetry?: boolean;
 }
+
+const normalizeLessonTestSummary = (
+  test: CourseLessonTestSummary | null | undefined,
+): CourseLessonTestSummary | null => {
+  if (!test) return null;
+  const nextAttemptAvailable =
+    typeof test.nextAttemptAvailable === 'boolean'
+      ? test.nextAttemptAvailable
+      : Boolean(test.canStart);
+  return {
+    ...test,
+    nextAttemptAvailable,
+    canStart: nextAttemptAvailable,
+    // Бек у progress не шле requiresLessonRetry; 0 спроб + не passed ≈ треба retry.
+    requiresLessonRetry:
+      Boolean(test.requiresLessonRetry) ||
+      (test.passed === false &&
+        test.attemptsLeft === 0 &&
+        (test.maxAttempts == null || (test.attemptsUsed ?? 0) >= (test.maxAttempts ?? 3))),
+  };
+};
+
+const normalizeCourseStructureTests = (course: CourseStructure): CourseStructure => ({
+  ...course,
+  chapters: (course.chapters ?? []).map((chapter) => ({
+    ...chapter,
+    lessons: (chapter.lessons ?? []).map((lesson) => ({
+      ...lesson,
+      test: normalizeLessonTestSummary(lesson.test),
+    })),
+  })),
+});
 
 export type CourseLessonPublicationStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
 export type CourseLessonLifecycleStatus = 'ACTIVE' | 'ARCHIVED';
@@ -272,6 +309,7 @@ export const coursesApi = baseApi.injectEndpoints({
 
     getCourseContent: builder.query<CourseStructure, string>({
       query: (courseId) => `courses/${courseId}/content`,
+      transformResponse: (response: CourseStructure) => normalizeCourseStructureTests(response),
       providesTags: (_result, _error, courseId) => [{ type: 'Course', id: courseId }],
     }),
 

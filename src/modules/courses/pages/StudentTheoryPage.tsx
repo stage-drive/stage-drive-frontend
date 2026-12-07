@@ -26,6 +26,7 @@ import {
 import {
   resolveStudentGroupId,
   useGetMyStudentProfileQuery,
+  type TrainingStatus,
 } from '@/store/api/endpoints/studentsApi';
 import { useGetStudentDashboardQuery } from '@/store/api/endpoints/dashboardApi';
 import { useLazyGetLessonTestQuery } from '@/store/api/endpoints/testsApi';
@@ -37,6 +38,13 @@ const PROGRESS_LABELS = {
   IN_PROGRESS: 'У процесі',
   COMPLETED: 'Завершено',
 } as const;
+
+const THEORY_DONE_STATUSES = new Set<TrainingStatus>([
+  'THEORY_COMPLETED',
+  'PRACTICE',
+  'EXAM',
+  'GRADUATED',
+]);
 
 type LessonProgressStatus = keyof typeof PROGRESS_LABELS;
 
@@ -53,6 +61,11 @@ export const StudentTheoryPage = () => {
   });
   const groupId =
     resolveStudentGroupId(profile?.student) ?? dashboard?.groups[0]?.id ?? undefined;
+  const theory = profile?.theory;
+  const theoryDone = Boolean(
+    profile?.student?.trainingStatus &&
+      THEORY_DONE_STATUSES.has(profile.student.trainingStatus),
+  );
   const {
     data: current,
     isLoading: courseLoading,
@@ -60,12 +73,18 @@ export const StudentTheoryPage = () => {
     error: courseError,
     refetch: refetchCourse,
   } = useGetCurrentCourseQuery(undefined, {
-    skip: !groupId,
+    // PRACTICE+ students: current often 404/hangs — profile is enough.
+    skip: !groupId || theoryDone,
     refetchOnMountOrArgChange: true,
   });
-  const courseId = (current as { id?: string } | undefined)?.id ?? '';
-  const { data: content } = useGetCourseContentQuery(courseId, { skip: !courseId });
-  const { data: progress } = useGetCurrentCourseProgressQuery(undefined, { skip: !courseId });
+  const courseId =
+    (current as { id?: string } | undefined)?.id ?? theory?.course?.id ?? '';
+  const { data: content } = useGetCourseContentQuery(courseId, {
+    skip: !courseId || theoryDone || (isError && !theory?.course?.id),
+  });
+  const { data: progress } = useGetCurrentCourseProgressQuery(undefined, {
+    skip: !courseId || theoryDone || isError,
+  });
   const [completeLesson, { isLoading: isCompleting }] = useCompleteCourseLessonMutation();
   const [fetchLessonTest] = useLazyGetLessonTestQuery();
   const courseErrorStatus =
@@ -138,7 +157,7 @@ export const StudentTheoryPage = () => {
     }
   };
 
-  if (profileLoading || (groupId && courseLoading)) {
+  if (profileLoading) {
     return (
       <Card>
         <Skeleton active paragraph={{ rows: 6 }} />
@@ -164,6 +183,80 @@ export const StudentTheoryPage = () => {
           }
         />
       </Flex>
+    );
+  }
+
+  // After theory is done, courses/current often 404s or hangs — do not block on it.
+  const currentMissing = isError || (!courseLoading && (!current || !courseId));
+  if (theoryDone || (currentMissing && theory?.course)) {
+    const total =
+      theory?.progress?.totalLessonCount ||
+      theory?.progress?.lessons?.length ||
+      0;
+    const completed =
+      theoryDone
+        ? total || theory?.progress?.completedLessonCount || 0
+        : theory?.progress?.completedLessonCount || 0;
+    const percent = theoryDone
+      ? 100
+      : theory?.progress?.percent ??
+        (total ? Math.round((completed / total) * 100) : 0);
+
+    return (
+      <Flex vertical gap={16}>
+        <Title level={3} style={{ margin: 0 }}>
+          {theory?.course?.name ?? 'Теоретичний курс'}
+        </Title>
+        <Card>
+          <Flex vertical gap={12}>
+            <Alert
+              type="success"
+              showIcon
+              title={
+                theoryDone
+                  ? 'Теоретичний курс складено'
+                  : 'Курс призначено вашій групі'
+              }
+              description={
+                theoryDone
+                  ? 'Теорію пройдено. Далі — практика. Матеріали курсу для перегляду зараз недоступні, але ваш прогрес збережено.'
+                  : 'Детальний контент курсу тимчасово недоступний. Спробуйте оновити сторінку пізніше.'
+              }
+            />
+            <Text>
+              Завершено: {completed} / {total || '—'} уроків
+            </Text>
+            <Progress percent={percent} status={percent >= 100 ? 'success' : 'active'} />
+            <Flex gap={8} wrap>
+              <Button type="primary" onClick={() => navigate('/student/progress')}>
+                Моє навчання
+              </Button>
+              {theoryDone ? (
+                <Button onClick={() => navigate('/student/practice')}>
+                  Практичні заняття
+                </Button>
+              ) : (
+                <Button
+                  onClick={() => {
+                    void refetchProfile();
+                    void refetchCourse();
+                  }}
+                >
+                  Оновити
+                </Button>
+              )}
+            </Flex>
+          </Flex>
+        </Card>
+      </Flex>
+    );
+  }
+
+  if (groupId && courseLoading) {
+    return (
+      <Card>
+        <Skeleton active paragraph={{ rows: 6 }} />
+      </Card>
     );
   }
 

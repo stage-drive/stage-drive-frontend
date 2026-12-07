@@ -1,16 +1,32 @@
-import { Alert, Button, Flex, Row, Tag } from 'antd';
-import { BookOutlined, CarOutlined, TeamOutlined, UserSwitchOutlined } from '@ant-design/icons';
-import { DashboardBarChart } from '@/modules/dashboard/components/DashboardBarChart';
+import { useMemo } from 'react';
+import { Alert, Button, Flex, Row, Tag, Typography } from 'antd';
+import {
+  CarOutlined,
+  SettingOutlined,
+  TeamOutlined,
+  UserSwitchOutlined,
+} from '@ant-design/icons';
+import { useNavigate } from 'react-router-dom';
 import { DashboardCol } from '@/modules/dashboard/components/DashboardCol';
 import { DashboardDonutChart } from '@/modules/dashboard/components/DashboardDonutChart';
 import { DashboardHero } from '@/modules/dashboard/components/DashboardHero';
 import { DashboardPageSkeleton } from '@/modules/dashboard/components/DashboardPageSkeleton';
 import { DashboardWidget } from '@/modules/dashboard/components/DashboardWidget';
 import { StatsCard } from '@/modules/dashboard/components/StatsCard';
+import { useGetCarsQuery } from '@/store/api/endpoints/carsApi';
 import { useGetOwnerDashboardQuery } from '@/store/api/endpoints/dashboardApi';
 
+const { Text } = Typography;
+
 export const OwnerDashboardPage = () => {
+  const navigate = useNavigate();
   const { data, isLoading, isError, refetch } = useGetOwnerDashboardQuery();
+  const { data: carsData } = useGetCarsQuery({ limit: 100 }, { skip: !data });
+
+  const availableCars = useMemo(
+    () => (carsData?.cars ?? []).filter((car) => car.status === 'AVAILABLE').length,
+    [carsData?.cars],
+  );
 
   if (isLoading) return <DashboardPageSkeleton cards={4} />;
 
@@ -29,17 +45,24 @@ export const OwnerDashboardPage = () => {
     );
   }
 
+  const schoolActive = data.organization.status === 'ACTIVE';
+
   return (
-    <Flex vertical gap={24}>
+    <Flex vertical gap={16}>
       <DashboardHero
         title={data.organization.name}
         subtitle="Загальний огляд автошколи"
         logoUrl={data.organization.logoUrl}
         organizationName={data.organization.name}
         extra={
-          <Tag color={data.organization.status === 'ACTIVE' ? 'success' : 'error'}>
-            {data.organization.status === 'ACTIVE' ? 'Автошкола активна' : 'Автошколу заблоковано'}
-          </Tag>
+          <Flex gap={8} wrap>
+            <Tag color={schoolActive ? 'success' : 'error'}>
+              {schoolActive ? 'Автошкола активна' : 'Автошколу заблоковано'}
+            </Tag>
+            <Button type="primary" onClick={() => navigate('/owner/school-settings')}>
+              Налаштування
+            </Button>
+          </Flex>
         }
       />
 
@@ -64,7 +87,7 @@ export const OwnerDashboardPage = () => {
           <StatsCard
             title="Викладачі"
             value={data.users.byRole.TEACHER}
-            icon={<BookOutlined />}
+            icon={<TeamOutlined />}
             color="#52C41A"
           />
         </DashboardCol>
@@ -81,18 +104,6 @@ export const OwnerDashboardPage = () => {
       <Row gutter={[16, 16]}>
         <DashboardCol xs={24} lg={14}>
           <DashboardWidget title="Склад команди">
-            <DashboardBarChart
-              items={[
-                { label: 'Адміни', value: data.users.byRole.ADMIN, color: '#0052FF' },
-                { label: 'Студенти', value: data.users.byRole.STUDENT, color: '#13C2C2' },
-                { label: 'Викладачі', value: data.users.byRole.TEACHER, color: '#52C41A' },
-                { label: 'Інструктори', value: data.users.byRole.INSTRUCTOR, color: '#FAAD14' },
-              ]}
-            />
-          </DashboardWidget>
-        </DashboardCol>
-        <DashboardCol xs={24} lg={10}>
-          <DashboardWidget title="Статус користувачів">
             <DashboardDonutChart
               centerLabel="Всього"
               items={[
@@ -104,31 +115,37 @@ export const OwnerDashboardPage = () => {
             />
           </DashboardWidget>
         </DashboardCol>
-      </Row>
-
-      <Row gutter={[16, 16]}>
-        <DashboardCol xs={24} md={12}>
-          <DashboardWidget title="Запрошення">
-            <DashboardDonutChart
-              centerLabel="Запрошення"
-              items={[
-                { label: 'Очікують', value: data.invitations.pending, color: '#FAAD14' },
-                { label: 'Прострочені', value: data.invitations.expired, color: '#f52629' },
-              ]}
-            />
-          </DashboardWidget>
-        </DashboardCol>
-        <DashboardCol xs={24} md={12}>
-          <DashboardWidget title="Активність школи">
-            <DashboardBarChart
-              height={160}
-              items={[
-                { label: 'Активні', value: data.users.byStatus.ACTIVE, color: '#52C41A' },
-                { label: 'Запрошені', value: data.users.byStatus.INVITED, color: '#0052FF' },
-                { label: 'Очікують', value: data.invitations.pending, color: '#FAAD14' },
-                { label: 'Прострочені', value: data.invitations.expired, color: '#f52629' },
-              ]}
-            />
+        <DashboardCol xs={24} lg={10}>
+          <DashboardWidget title="Операції">
+            <Flex vertical gap={12}>
+              <Flex justify="space-between" gap={8}>
+                <Text type="secondary">Авто вільні</Text>
+                <Text strong>{availableCars}</Text>
+              </Flex>
+              <Flex justify="space-between" gap={8}>
+                <Text type="secondary">Запрошення очікують</Text>
+                <Text strong>{data.invitations.pending}</Text>
+              </Flex>
+              <Flex justify="space-between" gap={8}>
+                <Text type="secondary">Прострочені запрошення</Text>
+                <Text strong>{data.invitations.expired}</Text>
+              </Flex>
+              <Button
+                type="primary"
+                icon={<UserSwitchOutlined />}
+                block
+                onClick={() => navigate('/owner/admins')}
+              >
+                Адміністратори
+              </Button>
+              <Button
+                icon={<SettingOutlined />}
+                block
+                onClick={() => navigate('/owner/school-settings')}
+              >
+                Налаштування школи
+              </Button>
+            </Flex>
           </DashboardWidget>
         </DashboardCol>
       </Row>

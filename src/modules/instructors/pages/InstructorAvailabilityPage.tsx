@@ -323,6 +323,7 @@ export const InstructorAvailabilityPage = ({
             size="small"
             pagination={false}
             loading={practiceQuery.isFetching}
+            scroll={{ x: 560 }}
             dataSource={previewSlots}
             columns={[
               {
@@ -377,6 +378,7 @@ export const InstructorAvailabilityPage = ({
           <Table
             rowKey="id"
             rowSelection={rowSelection}
+            scroll={{ x: 640 }}
             pagination={{
               pageSize: DEFAULT_TABLE_PAGE_SIZE,
               showSizeChanger: false,

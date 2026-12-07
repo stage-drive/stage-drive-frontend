@@ -6,6 +6,7 @@ import { ProfilePage } from '@/modules/profile/pages/ProfilePage';
 const {
   mockUpdateMe,
   mockChangePassword,
+  mockChangeEmail,
   mockDeleteMe,
   mockUploadAvatar,
   mockDeleteAvatar,
@@ -13,6 +14,7 @@ const {
 } = vi.hoisted(() => ({
   mockUpdateMe: vi.fn(),
   mockChangePassword: vi.fn(),
+  mockChangeEmail: vi.fn(),
   mockDeleteMe: vi.fn(),
   mockUploadAvatar: vi.fn(),
   mockDeleteAvatar: vi.fn(),
@@ -40,6 +42,7 @@ vi.mock('@/store/api/endpoints/authApi', async (importOriginal) => {
     }),
     useUpdateMeMutation: () => [mockUpdateMe, { isLoading: false }],
     useChangeMyPasswordMutation: () => [mockChangePassword, { isLoading: false }],
+    useChangeMyEmailMutation: () => [mockChangeEmail, { isLoading: false }],
     useDeleteMeMutation: () => [mockDeleteMe, { isLoading: false }],
     useUploadMyAvatarMutation: () => [mockUploadAvatar, { isLoading: false }],
     useDeleteMyAvatarMutation: () => [mockDeleteAvatar, { isLoading: false }],
@@ -60,6 +63,9 @@ describe('ProfilePage', () => {
     mockChangePassword.mockReset().mockReturnValue({
       unwrap: () => Promise.resolve({ message: 'Password updated' }),
     });
+    mockChangeEmail.mockReset().mockReturnValue({
+      unwrap: () => Promise.resolve({ message: 'Лист для підтвердження нового email надіслано' }),
+    });
     mockDeleteMe.mockReset().mockReturnValue({ unwrap: () => Promise.resolve() });
     mockUploadAvatar.mockReset().mockReturnValue({ unwrap: () => Promise.resolve({}) });
     mockDeleteAvatar.mockReset().mockReturnValue({ unwrap: () => Promise.resolve({}) });
@@ -73,7 +79,10 @@ describe('ProfilePage', () => {
     expect(screen.getByLabelText("Ім'я")).toHaveValue('Олена');
     expect(screen.getByLabelText('Прізвище')).toHaveValue('Коваль');
     expect(screen.getByLabelText('Телефон')).toHaveValue('+380 (99) 123-45-67');
-    expect(screen.getByText(/Email змінити поки неможливо/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Email змінюється в блоці «Зміна email» нижче/),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Зміна email')).toBeInTheDocument();
   });
 
   it('saves editable profile data using the documented payload', async () => {

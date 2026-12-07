@@ -43,16 +43,20 @@ export const DashboardHero = ({
           : '0 6px 18px rgba(0, 0, 0, 0.35)',
       }}
     >
-      <Flex align="center" gap={16} style={{ minWidth: 0 }}>
+      <Flex align="center" gap={16} style={{ minWidth: 0, flex: 1 }}>
         <OrganizationLogo logoUrl={logoUrl} name={organizationName} size={56} />
         <Flex vertical gap={4} style={{ minWidth: 0 }}>
-          <Title level={3} style={{ margin: 0 }}>
+          <Title level={3} style={{ margin: 0 }} ellipsis>
             {title}
           </Title>
-          {subtitle ? <Text type="secondary">{subtitle}</Text> : null}
+          {subtitle ? (
+            <Text type="secondary" ellipsis>
+              {subtitle}
+            </Text>
+          ) : null}
         </Flex>
       </Flex>
-      {extra}
+      {extra ? <div style={{ flex: 'none' }}>{extra}</div> : null}
     </Flex>
   );
 };

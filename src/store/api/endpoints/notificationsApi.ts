@@ -74,6 +74,11 @@ export interface MarkAllNotificationsReadResponse {
   unreadCount: number;
 }
 
+export interface DeleteNotificationsResponse {
+  deleted: number;
+  unreadCount: number;
+}
+
 const cleanParams = (query?: NotificationsQuery) =>
   Object.fromEntries(
     Object.entries(query ?? {}).filter(([, value]) => value !== undefined && value !== ''),
@@ -141,6 +146,41 @@ export const notificationsApi = baseApi.injectEndpoints({
       ],
     }),
 
+    deleteNotifications: builder.mutation<DeleteNotificationsResponse, string[]>({
+      query: (ids) => ({
+        url: 'notifications/delete',
+        method: 'POST',
+        body: { ids },
+      }),
+      invalidatesTags: [
+        { type: 'Notification', id: 'LIST' },
+        { type: 'Notification', id: 'UNREAD_COUNT' },
+      ],
+    }),
+
+    clearAllNotifications: builder.mutation<DeleteNotificationsResponse, void>({
+      query: () => ({
+        url: 'notifications/clear',
+        method: 'DELETE',
+      }),
+      invalidatesTags: [
+        { type: 'Notification', id: 'LIST' },
+        { type: 'Notification', id: 'UNREAD_COUNT' },
+      ],
+    }),
+
+    deleteNotification: builder.mutation<DeleteNotificationsResponse, string>({
+      query: (id) => ({
+        url: `notifications/${id}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: (_result, _error, id) => [
+        { type: 'Notification', id },
+        { type: 'Notification', id: 'LIST' },
+        { type: 'Notification', id: 'UNREAD_COUNT' },
+      ],
+    }),
+
     getNotificationTarget: builder.query<NotificationEntity, string>({
       query: (id) => `notifications/${id}/target`,
     }),
@@ -153,5 +193,8 @@ export const {
   useMarkNotificationReadMutation,
   useMarkNotificationUnreadMutation,
   useMarkAllNotificationsReadMutation,
+  useDeleteNotificationsMutation,
+  useClearAllNotificationsMutation,
+  useDeleteNotificationMutation,
   useLazyGetNotificationTargetQuery,
 } = notificationsApi;

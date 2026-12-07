@@ -1,7 +1,6 @@
-import { Avatar, Flex, Space, Tag, Typography } from 'antd';
-import { UserOutlined } from '@ant-design/icons';
+import { Flex, Space, Tag, Typography } from 'antd';
 import { formatUkrainianPhone } from '@/shared/utils/ukrainianPhone';
-import { resolveMediaUrl } from '@/shared/utils/resolveMediaUrl';
+import { SafeAvatar } from '@/shared/components/SafeAvatar';
 import type { StudentCard } from '@/store/api/endpoints/studentsApi';
 import {
   ACCOUNT_STATUS_COLORS,
@@ -24,7 +23,11 @@ export const StudentCardHeader = ({ card }: StudentCardHeaderProps) => {
 
   return (
     <Flex align="flex-start" gap={16} wrap>
-      <Avatar size={72} src={resolveMediaUrl(card.avatarUrl)} icon={<UserOutlined />} />
+      <SafeAvatar
+        size={72}
+        src={card.avatarUrl}
+        name={`${card.firstName} ${card.lastName}`}
+      />
       <Flex vertical gap={8} style={{ minWidth: 0, flex: 1 }}>
         <Title level={3} style={{ margin: 0 }}>
           {card.lastName} {card.firstName}

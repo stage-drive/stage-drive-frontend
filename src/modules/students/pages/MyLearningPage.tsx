@@ -1,19 +1,35 @@
+import { useMemo, type CSSProperties, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Alert, Button, Card, Descriptions, Flex, Skeleton, Typography } from 'antd';
+import { Alert, Button, Card, Flex, Skeleton, Typography } from 'antd';
 import { CourseProgressPanel } from '@/modules/courses/components/CourseProgressPanel';
 import { StudentCardHeader } from '@/modules/students/components/StudentCardHeader';
 import { TRAINING_STATUS_LABELS, TRANSMISSION_LABELS } from '@/modules/students/constants';
 import {
   useGetCourseProgressQuery,
   useGetCurrentCourseQuery,
+  type CourseProgress,
 } from '@/store/api/endpoints/coursesApi';
 import { useGetStudentDashboardQuery } from '@/store/api/endpoints/dashboardApi';
 import {
   resolveStudentGroupId,
   useGetMyStudentProfileQuery,
+  type TrainingStatus,
 } from '@/store/api/endpoints/studentsApi';
 
 const { Text, Title } = Typography;
+
+const THEORY_DONE_STATUSES = new Set<TrainingStatus>([
+  'THEORY_COMPLETED',
+  'PRACTICE',
+  'EXAM',
+  'GRADUATED',
+]);
+
+const infoGridStyle: CSSProperties = {
+  display: 'grid',
+  gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))',
+  gap: 12,
+};
 
 export const MyLearningPage = () => {
   const { data: card, isLoading, isError, refetch } = useGetMyStudentProfileQuery(undefined, {
@@ -28,19 +44,71 @@ export const MyLearningPage = () => {
   const {
     data: currentCourse,
     isLoading: courseLoading,
+    isError: currentCourseError,
   } = useGetCurrentCourseQuery(undefined, { skip: !groupId });
-  const courseId = (currentCourse as { id?: string } | undefined)?.id ?? '';
-  const courseName = (currentCourse as { name?: string } | undefined)?.name ?? null;
+
+  const theory = card?.theory;
+  const theoryDone = Boolean(
+    profile?.trainingStatus && THEORY_DONE_STATUSES.has(profile.trainingStatus),
+  );
+  const courseId =
+    (currentCourse as { id?: string } | undefined)?.id ?? theory?.course?.id ?? '';
+  const courseName =
+    (currentCourse as { name?: string } | undefined)?.name ?? theory?.course?.name ?? null;
+
   const {
-    data: progress,
-    isLoading: progressLoading,
+    data: courseProgress,
     isError: progressError,
-  } = useGetCourseProgressQuery(courseId, { skip: !courseId });
+  } = useGetCourseProgressQuery(courseId, {
+    skip: !courseId || Boolean(currentCourseError && !theory?.course?.id),
+  });
+
+  const progress = useMemo<CourseProgress | undefined>(() => {
+    if (courseProgress) {
+      return {
+        ...courseProgress,
+        lessons: [],
+      };
+    }
+
+    const fromMe = theory?.progress;
+    if (fromMe && theory?.course?.id) {
+      const total = fromMe.totalLessonCount || fromMe.lessons?.length || 0;
+      if (theoryDone && (fromMe.percent < 100 || fromMe.completedLessonCount < total)) {
+        return {
+          courseId: theory.course.id,
+          completedLessonCount: total,
+          totalLessonCount: total,
+          percent: 100,
+          lessons: [],
+        };
+      }
+      return {
+        courseId: theory.course.id,
+        completedLessonCount: fromMe.completedLessonCount,
+        totalLessonCount: total,
+        percent: fromMe.percent,
+        lessons: [],
+      };
+    }
+
+    if (theoryDone && theory?.course?.id) {
+      return {
+        courseId: theory.course.id,
+        completedLessonCount: 1,
+        totalLessonCount: 1,
+        percent: 100,
+        lessons: [],
+      };
+    }
+
+    return undefined;
+  }, [courseProgress, theory, theoryDone]);
 
   if (isLoading) {
     return (
-      <Card>
-        <Skeleton active paragraph={{ rows: 6 }} />
+      <Card size="small">
+        <Skeleton active paragraph={{ rows: 5 }} />
       </Card>
     );
   }
@@ -68,9 +136,15 @@ export const MyLearningPage = () => {
       : undefined);
   const practiceCar = profile?.car;
   const hasGroup = Boolean(groupId || group);
+  const canOpenCourse = Boolean(courseId) && !currentCourseError;
+  const instructorName = profile?.instructor
+    ? `${profile.instructor.lastName} ${profile.instructor.firstName}`
+    : profile?.instructorId
+      ? 'Призначено'
+      : 'Не призначено';
 
   return (
-    <Flex vertical gap={24}>
+    <Flex vertical gap={12}>
       <Title level={3} style={{ margin: 0 }}>
         Моє навчання
       </Title>
@@ -84,68 +158,83 @@ export const MyLearningPage = () => {
         />
       ) : null}
 
-      <Card>
-        <Flex vertical gap={20}>
-          <StudentCardHeader card={card} />
-          <Descriptions column={1} bordered size="small">
-            <Descriptions.Item label="Навчальна група">
-              {group?.name ? (
-                group.name
-              ) : hasGroup ? (
-                'Групу призначено'
-              ) : (
-                <Text type="secondary">Навчальну групу не призначено</Text>
-              )}
-            </Descriptions.Item>
-            <Descriptions.Item label="Статус навчання">
-              {profile?.trainingStatus
-                ? TRAINING_STATUS_LABELS[profile.trainingStatus]
-                : '—'}
-            </Descriptions.Item>
-            <Descriptions.Item label="Категорія">
-              {profile?.category ?? '—'}
-            </Descriptions.Item>
-            <Descriptions.Item label="Коробка передач">
-              {profile?.transmission ? TRANSMISSION_LABELS[profile.transmission] : '—'}
-            </Descriptions.Item>
-            <Descriptions.Item label="Інструктор">
-              {profile?.instructorId || profile?.instructor ? (
-                profile.instructor
-                  ? `${profile.instructor.lastName} ${profile.instructor.firstName}`
-                  : 'Інструктора призначено'
-              ) : (
-                <Text type="secondary">Інструктора не призначено</Text>
-              )}
-            </Descriptions.Item>
-            <Descriptions.Item label="Автомобіль">
-              {practiceCar ? (
-                `${practiceCar.plateNumber} · ${practiceCar.category} · ${TRANSMISSION_LABELS[practiceCar.transmission]}`
-              ) : (
-                <Text type="secondary">Автомобіль не призначено</Text>
-              )}
-            </Descriptions.Item>
-          </Descriptions>
+      <Card size="small">
+        <StudentCardHeader card={card} />
+      </Card>
 
-          <CourseProgressPanel
-            courseName={courseName}
-            progress={progress}
-            isLoading={Boolean(groupId) && (courseLoading || progressLoading)}
-            isError={Boolean(courseId) && progressError}
-            emptyText={
-              hasGroup
+      <div style={infoGridStyle}>
+        <InfoTile
+          label="Група"
+          value={group?.name ?? (hasGroup ? 'Призначено' : 'Не призначено')}
+        />
+        <InfoTile
+          label="Статус"
+          value={
+            profile?.trainingStatus
+              ? TRAINING_STATUS_LABELS[profile.trainingStatus]
+              : '—'
+          }
+        />
+        <InfoTile label="Категорія" value={profile?.category ?? '—'} />
+        <InfoTile
+          label="Коробка"
+          value={
+            profile?.transmission ? TRANSMISSION_LABELS[profile.transmission] : '—'
+          }
+        />
+        <InfoTile label="Інструктор" value={instructorName} />
+        <InfoTile
+          label="Автомобіль"
+          value={
+            practiceCar
+              ? `${practiceCar.plateNumber} · ${practiceCar.category}`
+              : 'Не призначено'
+          }
+        />
+      </div>
+
+      <Card size="small">
+        <CourseProgressPanel
+          compact
+          courseName={courseName}
+          progress={progress}
+          isLoading={Boolean(groupId) && courseLoading && !theory?.course}
+          isError={Boolean(courseId) && progressError && !theory?.progress && !theoryDone}
+          emptyText={
+            theoryDone
+              ? 'Теоретичний курс завершено'
+              : hasGroup
                 ? 'Теоретичний курс ще не доступний для вашої групи'
                 : 'Прогрес з’явиться після призначення до групи з курсом'
-            }
-            extra={
-              courseId ? (
-                <Link to="/student/theory">
-                  <Button type="link">Відкрити курс</Button>
-                </Link>
-              ) : null
-            }
-          />
-        </Flex>
+          }
+          extra={
+            canOpenCourse ? (
+              <Link to="/student/theory">
+                <Button type="link" size="small" style={{ paddingInline: 0 }}>
+                  Відкрити курс
+                </Button>
+              </Link>
+            ) : theoryDone ? (
+              <Text type="secondary" style={{ fontSize: 13 }}>
+                Теорію складено · зараз практика
+              </Text>
+            ) : null
+          }
+        />
       </Card>
     </Flex>
   );
 };
+
+const InfoTile = ({ label, value }: { label: string; value: ReactNode }) => (
+  <Card size="small" styles={{ body: { padding: '10px 12px' } }}>
+    <Flex vertical gap={2}>
+      <Text type="secondary" style={{ fontSize: 12 }}>
+        {label}
+      </Text>
+      <Text strong style={{ fontSize: 14 }}>
+        {value}
+      </Text>
+    </Flex>
+  </Card>
+);

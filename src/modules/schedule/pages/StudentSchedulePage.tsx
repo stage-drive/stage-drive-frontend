@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Alert, Button, Card, Flex, Skeleton, Tag, Typography } from 'antd';
+import { Alert, Button, Card, Flex, Grid, Skeleton, Tag, Typography } from 'antd';
 import { formatLessonTime } from '@/modules/dashboard/components/formatLessonTime';
 import { LESSON_STATUS_LABELS } from '@/modules/practice/constants';
 import {
@@ -48,8 +48,16 @@ const entryFromLesson = (lesson: ScheduleLessonItem): ScheduleEntry => {
 export const StudentSchedulePage = () => {
   const [searchParams] = useSearchParams();
   const focusLessonId = searchParams.get('lesson');
-  const [mode, setMode] = useState<ScheduleViewMode>('week');
+  const screens = Grid.useBreakpoint();
+  const [mode, setMode] = useState<ScheduleViewMode>(() =>
+    typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches
+      ? 'day'
+      : 'week',
+  );
   const [cursor, setCursor] = useState(() => todayKey('Europe/Kyiv'));
+  useEffect(() => {
+    if (!screens.md) setMode((prev) => (prev === 'week' ? 'day' : prev));
+  }, [screens.md]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [contentId, setContentId] = useState<string | null>(null);
   const bounds = useMemo(() => boundsForView(cursor, mode, 'Europe/Kyiv'), [cursor, mode]);

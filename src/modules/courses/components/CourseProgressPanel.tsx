@@ -12,6 +12,8 @@ interface CourseProgressPanelProps {
   isError?: boolean;
   emptyText?: string;
   extra?: ReactNode;
+  /** Показувати окремі теги уроків лише якщо їх небагато. */
+  compact?: boolean;
 }
 
 export const CourseProgressPanel = ({
@@ -22,9 +24,10 @@ export const CourseProgressPanel = ({
   isError,
   emptyText = 'Теоретичний курс ще не призначено групі',
   extra,
+  compact = true,
 }: CourseProgressPanelProps) => {
   if (isLoading) {
-    return <Skeleton active paragraph={{ rows: 3 }} />;
+    return <Skeleton active paragraph={{ rows: 2 }} />;
   }
 
   if (isError) {
@@ -32,27 +35,47 @@ export const CourseProgressPanel = ({
   }
 
   if (!progress) {
-    return <Empty description={emptyText} />;
+    return <Empty description={emptyText} image={Empty.PRESENTED_IMAGE_SIMPLE} />;
   }
 
+  const percent = Math.round(progress.percent);
+  const done = percent >= 100;
   const completedLessons = (progress.lessons ?? []).filter((item) => item.completed);
+  const showTags = !compact && completedLessons.length > 0 && completedLessons.length <= 12;
 
   return (
-    <Flex vertical gap={12}>
+    <Flex vertical gap={10}>
       <Flex align="center" justify="space-between" gap={8} wrap>
-        <Flex vertical gap={2}>
-          <Title level={5} style={{ margin: 0 }}>
-            {title}
-          </Title>
-          {courseName ? <Text type="secondary">{courseName}</Text> : null}
+        <Flex vertical gap={2} style={{ minWidth: 0 }}>
+          <Flex align="center" gap={8} wrap>
+            <Title level={5} style={{ margin: 0 }}>
+              {title}
+            </Title>
+            {done ? <Tag color="success">Завершено</Tag> : null}
+          </Flex>
+          {courseName ? (
+            <Text type="secondary" ellipsis>
+              {courseName}
+            </Text>
+          ) : null}
         </Flex>
         {extra}
       </Flex>
-      <Progress percent={Math.round(progress.percent)} status={progress.percent >= 100 ? 'success' : 'active'} />
-      <Text type="secondary">
+      <Flex align="center" gap={12}>
+        <Progress
+          percent={percent}
+          status={done ? 'success' : 'active'}
+          showInfo={false}
+          style={{ flex: 1, margin: 0 }}
+        />
+        <Text strong style={{ minWidth: 44, textAlign: 'right' }}>
+          {percent}%
+        </Text>
+      </Flex>
+      <Text type="secondary" style={{ fontSize: 13 }}>
         Пройдено {progress.completedLessonCount} з {progress.totalLessonCount} уроків
       </Text>
-      {completedLessons.length > 0 ? (
+      {showTags ? (
         <Flex gap={6} wrap>
           {completedLessons.map((item) => (
             <Tag key={item.lessonId} color="green">

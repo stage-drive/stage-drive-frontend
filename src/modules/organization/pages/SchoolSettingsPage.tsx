@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import {
   Alert,
   App,
-  Avatar,
   Button,
   Card,
   Flex,
@@ -24,7 +23,7 @@ import {
   useUpdateOrganizationMutation,
 } from '@/store/api/endpoints/organizationApi';
 import { baseApi } from '@/store/api/baseApi';
-import { resolveMediaUrl } from '@/shared/utils/resolveMediaUrl';
+import { SafeAvatar } from '@/shared/components/SafeAvatar';
 
 const { Text } = Typography;
 
@@ -132,15 +131,14 @@ export const SchoolSettingsPage = () => {
     return <Alert type="error" showIcon title="Не вдалося завантажити дані автошколи" />;
   }
 
-  const logoSrc = logoPreview ?? resolveMediaUrl(organization.logoUrl);
-
   return (
     <Flex vertical gap={24} style={{ maxWidth: 760 }}>
       <Card variant="borderless" style={{ background: token.colorFillAlter }}>
         <Flex align="center" gap={20} wrap>
-          <Avatar
+          <SafeAvatar
             size={96}
-            src={logoSrc}
+            src={logoPreview ?? organization.logoUrl}
+            name={organization.name}
             icon={<BankOutlined />}
             style={{ backgroundColor: token.colorPrimary, flex: 'none' }}
           />
