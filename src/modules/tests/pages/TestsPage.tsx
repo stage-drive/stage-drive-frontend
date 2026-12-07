@@ -6,12 +6,17 @@ import {
   Button,
   Dropdown,
   Flex,
+  Grid,
   Input,
+  List,
+  Pagination,
   Select,
   Table,
   Tag,
   Typography,
+  theme,
 } from 'antd';
+import type { TableColumnsType } from 'antd';
 import {
   CloudUploadOutlined,
   EditOutlined,
@@ -56,6 +61,9 @@ export const TestsPage = ({
 }: TestsPageProps) => {
   const navigate = useNavigate();
   const { message } = App.useApp();
+  const screens = Grid.useBreakpoint();
+  const isMobile = !screens.md;
+  const { token } = theme.useToken();
   const { rowSelection } = useTableSelection();
   const [isOpen, setIsOpen] = useState(false);
   const [search, setSearch] = useState('');
@@ -131,6 +139,83 @@ export const TestsPage = ({
     }
   };
 
+  const pageTests = tests.slice((page - 1) * DEFAULT_TABLE_PAGE_SIZE, page * DEFAULT_TABLE_PAGE_SIZE);
+
+  const openActions = (row: TheoryTest) => (
+    <Dropdown
+      trigger={['click']}
+      menu={{
+        items: [
+          {
+            key: 'open',
+            icon: canManage ? <EditOutlined /> : <EyeOutlined />,
+            label: canManage ? 'Редагувати' : 'Переглянути',
+          },
+          ...(canManage && publicationStatusOf(row) === 'DRAFT'
+            ? [{ key: 'publish', icon: <CloudUploadOutlined />, label: 'Опублікувати' }]
+            : []),
+          ...(canManage && publicationStatusOf(row) === 'PUBLISHED'
+            ? [{ key: 'unpublish', icon: <StopOutlined />, label: 'Зняти з публікації' }]
+            : []),
+          ...(canManage && publicationStatusOf(row) !== 'ARCHIVED'
+            ? [{ key: 'archive', icon: <StopOutlined />, label: 'Архівувати' }]
+            : []),
+        ],
+        onClick: ({ key }) => {
+          if (key === 'open') navigate(`${cardPathPrefix}/${row.id}`);
+          if (key === 'publish') void onPublish(row);
+          if (key === 'unpublish') void onUnpublish(row);
+          if (key === 'archive') void onArchive(row);
+        },
+      }}
+    >
+      <Button type="text" icon={<EllipsisOutlined />} aria-label={`Дії для ${row.name}`} />
+    </Dropdown>
+  );
+
+  const desktopColumns: TableColumnsType<TheoryTest> = [
+    { title: 'Назва', dataIndex: 'name', ellipsis: true },
+    {
+      title: 'Урок',
+      key: 'lesson',
+      responsive: ['lg'],
+      render: (_, row) => (
+        <LessonName
+          courseId={row.courseId ?? row.lesson?.courseId}
+          lessonId={row.lessonId}
+          courseLessonId={row.courseLessonId}
+          title={row.lesson?.title}
+          variant="title"
+        />
+      ),
+    },
+    {
+      title: 'Прохідний бал',
+      dataIndex: 'passingScore',
+      responsive: ['md'],
+      render: (value: number) => `${value}%`,
+    },
+    { title: 'Спроб', dataIndex: 'maxAttempts', responsive: ['md'] },
+    {
+      title: 'Статус',
+      key: 'publicationStatus',
+      render: (_, row) => {
+        const publicationStatus = publicationStatusOf(row);
+        return (
+          <Tag color={TEST_STATUS_COLORS[publicationStatus]}>
+            {TEST_STATUS_LABELS[publicationStatus]}
+          </Tag>
+        );
+      },
+    },
+    {
+      title: 'Дії',
+      key: 'actions',
+      width: 80,
+      render: (_, row) => <Flex justify="end">{openActions(row)}</Flex>,
+    },
+  ];
+
   return (
     <Flex vertical gap={16}>
       <Flex align="center" justify="space-between" gap={12} wrap>
@@ -193,113 +278,89 @@ export const TestsPage = ({
         />
       </Flex>
 
-      <Table
-        rowKey="id"
-        rowSelection={rowSelection}
-        loading={isLoading || isFetching}
-        dataSource={tests}
-        pagination={{
-          current: page,
-          pageSize: DEFAULT_TABLE_PAGE_SIZE,
-          total: tests.length,
-          onChange: setPage,
-          showSizeChanger: false,
-        }}
-        columns={[
-          { title: 'Назва', dataIndex: 'name' },
-          {
-            title: 'Урок',
-            key: 'lesson',
-            render: (_, row) => (
-              <LessonName
-                courseId={row.courseId ?? row.lesson?.courseId}
-                lessonId={row.lessonId}
-                courseLessonId={row.courseLessonId}
-                title={row.lesson?.title}
-                variant="title"
-              />
-            ),
-          },
-          {
-            title: 'Прохідний бал',
-            dataIndex: 'passingScore',
-            render: (value: number) => `${value}%`,
-          },
-          { title: 'Спроб', dataIndex: 'maxAttempts' },
-          {
-            title: 'Статус',
-            key: 'publicationStatus',
-            render: (_, row) => {
+      {isMobile ? (
+        <Flex vertical gap={8} style={{ width: '100%', minWidth: 0 }}>
+          <List
+            loading={isLoading || isFetching}
+            split={false}
+            dataSource={pageTests}
+            locale={{ emptyText: 'Тестів поки немає' }}
+            renderItem={(row) => {
               const publicationStatus = publicationStatusOf(row);
               return (
-                <Tag color={TEST_STATUS_COLORS[publicationStatus]}>
-                  {TEST_STATUS_LABELS[publicationStatus]}
-                </Tag>
+                <List.Item style={{ padding: '0 0 8px', border: 'none' }}>
+                  <div
+                    style={{
+                      width: '100%',
+                      minWidth: 0,
+                      padding: '12px 14px',
+                      borderRadius: 12,
+                      border: `1px solid ${token.colorBorderSecondary}`,
+                      background: token.colorBgContainer,
+                      boxSizing: 'border-box',
+                    }}
+                  >
+                    <Flex justify="space-between" gap={8} align="flex-start">
+                      <Flex vertical gap={6} style={{ minWidth: 0, flex: 1 }}>
+                        <Text strong style={{ wordBreak: 'break-word' }}>
+                          {row.name}
+                        </Text>
+                        <Text type="secondary" style={{ fontSize: 12 }}>
+                          <LessonName
+                            courseId={row.courseId ?? row.lesson?.courseId}
+                            lessonId={row.lessonId}
+                            courseLessonId={row.courseLessonId}
+                            title={row.lesson?.title}
+                            variant="title"
+                          />
+                        </Text>
+                        <Text type="secondary" style={{ fontSize: 12 }}>
+                          Прохідний {row.passingScore}% · Спроб: {row.maxAttempts}
+                        </Text>
+                        <Tag
+                          color={TEST_STATUS_COLORS[publicationStatus]}
+                          style={{ marginInlineEnd: 0, width: 'fit-content' }}
+                        >
+                          {TEST_STATUS_LABELS[publicationStatus]}
+                        </Tag>
+                      </Flex>
+                      {openActions(row)}
+                    </Flex>
+                  </div>
+                </List.Item>
               );
-            },
-          },
-          {
-            title: 'Дії',
-            key: 'actions',
-            width: 80,
-            render: (_, row) => (
-              <Flex justify="end">
-                <Dropdown
-                  trigger={['click']}
-                  menu={{
-                    items: [
-                      {
-                        key: 'open',
-                        icon: canManage ? <EditOutlined /> : <EyeOutlined />,
-                        label: canManage ? 'Редагувати' : 'Переглянути',
-                      },
-                      ...(canManage && publicationStatusOf(row) === 'DRAFT'
-                        ? [
-                            {
-                              key: 'publish',
-                              icon: <CloudUploadOutlined />,
-                              label: 'Опублікувати',
-                            },
-                          ]
-                        : []),
-                      ...(canManage && publicationStatusOf(row) === 'PUBLISHED'
-                        ? [
-                            {
-                              key: 'unpublish',
-                              icon: <StopOutlined />,
-                              label: 'Зняти з публікації',
-                            },
-                          ]
-                        : []),
-                      ...(canManage && publicationStatusOf(row) !== 'ARCHIVED'
-                        ? [
-                            {
-                              key: 'archive',
-                              icon: <StopOutlined />,
-                              label: 'Архівувати',
-                            },
-                          ]
-                        : []),
-                    ],
-                    onClick: ({ key }) => {
-                      if (key === 'open') navigate(`${cardPathPrefix}/${row.id}`);
-                      if (key === 'publish') void onPublish(row);
-                      if (key === 'unpublish') void onUnpublish(row);
-                      if (key === 'archive') void onArchive(row);
-                    },
-                  }}
-                >
-                  <Button
-                    type="text"
-                    icon={<EllipsisOutlined />}
-                    aria-label={`Дії для ${row.name}`}
-                  />
-                </Dropdown>
-              </Flex>
-            ),
-          },
-        ]}
-      />
+            }}
+          />
+          {tests.length > DEFAULT_TABLE_PAGE_SIZE ? (
+            <Flex justify="center">
+              <Pagination
+                current={page}
+                pageSize={DEFAULT_TABLE_PAGE_SIZE}
+                total={tests.length}
+                size="small"
+                showSizeChanger={false}
+                onChange={setPage}
+              />
+            </Flex>
+          ) : null}
+        </Flex>
+      ) : (
+        <Table
+          rowKey="id"
+          tableLayout="fixed"
+          rowSelection={rowSelection}
+          loading={isLoading || isFetching}
+          dataSource={tests}
+          pagination={{
+            current: page,
+            pageSize: DEFAULT_TABLE_PAGE_SIZE,
+            total: tests.length,
+            onChange: setPage,
+            showSizeChanger: false,
+          }}
+          columns={desktopColumns}
+        />
+      )}
 
       {canManage ? (
         <CreateTestModal

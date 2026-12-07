@@ -5,13 +5,18 @@ import {
   App,
   Button,
   Flex,
+  Grid,
   Input,
+  List,
+  Pagination,
   Select,
   Table,
   Tabs,
   Tag,
   Typography,
+  theme,
 } from 'antd';
+import type { TableColumnsType } from 'antd';
 import { PlusOutlined } from '@ant-design/icons';
 import {
   CreatePaymentModal,
@@ -32,14 +37,18 @@ import {
   useCreatePaymentMutation,
   useGetPaymentsOverviewQuery,
   useUpdatePaymentStatusMutation,
+  type PaymentOverviewItem,
   type PaymentStatus,
 } from '@/store/api/endpoints/paymentsApi';
 import { useGetStudentsQuery } from '@/store/api/endpoints/studentsApi';
 
-const { Title } = Typography;
+const { Title, Text } = Typography;
 
 export const PaymentsPage = () => {
   const { message } = App.useApp();
+  const screens = Grid.useBreakpoint();
+  const isMobile = !screens.md;
+  const { token } = theme.useToken();
   const { rowSelection } = useTableSelection();
   const [searchParams, setSearchParams] = useSearchParams();
   const paymentFromQuery = searchParams.get('payment');
@@ -101,6 +110,141 @@ export const PaymentsPage = () => {
       );
   };
 
+  const overviewRows = data?.students ?? [];
+  const overviewTotal = data?.pagination.total ?? 0;
+
+  const overviewColumns: TableColumnsType<PaymentOverviewItem> = [
+    {
+      title: 'Студент',
+      key: 'student',
+      ellipsis: true,
+      render: (_, row) => `${row.student.lastName} ${row.student.firstName}`,
+    },
+    {
+      title: 'Група',
+      key: 'group',
+      responsive: ['md'],
+      render: (_, row) => row.student.group?.name ?? '—',
+    },
+    {
+      title: 'Статус',
+      dataIndex: 'status',
+      render: (value: PaymentStatus) => (
+        <Tag color={PAYMENT_STATUS_COLORS[value]}>{PAYMENT_STATUS_LABELS[value]}</Tag>
+      ),
+    },
+    {
+      title: 'Остання оплата',
+      key: 'current',
+      responsive: ['lg'],
+      ellipsis: true,
+      render: (_, row) =>
+        row.currentPayment
+          ? `${row.currentPayment.amount} ${row.currentPayment.currency} · ${row.currentPayment.purpose}`
+          : '—',
+    },
+    {
+      title: 'Дії',
+      key: 'actions',
+      width: 80,
+      render: (_, row) =>
+        row.currentPayment ? (
+          <PaymentRowActions
+            label={row.currentPayment.purpose}
+            canManage
+            canMarkPaid={row.currentPayment.status === 'NOT_PAID'}
+            onView={() => setViewPaymentId(row.currentPayment!.id)}
+            onEdit={() => setEditPaymentId(row.currentPayment!.id)}
+            onMarkPaid={() => markPaid(row.currentPayment!.id)}
+          />
+        ) : null,
+    },
+  ];
+
+  const overviewTable = isMobile ? (
+    <Flex vertical gap={8} style={{ width: '100%', minWidth: 0 }}>
+      <List
+        loading={isLoading || isFetching}
+        split={false}
+        dataSource={overviewRows}
+        locale={{ emptyText: 'Студентів не знайдено' }}
+        renderItem={(row) => (
+          <List.Item style={{ padding: '0 0 8px', border: 'none' }}>
+            <div
+              style={{
+                width: '100%',
+                minWidth: 0,
+                padding: '12px 14px',
+                borderRadius: 12,
+                border: `1px solid ${token.colorBorderSecondary}`,
+                background: token.colorBgContainer,
+                boxSizing: 'border-box',
+              }}
+            >
+              <Flex justify="space-between" gap={8} align="flex-start">
+                <Flex vertical gap={6} style={{ minWidth: 0, flex: 1 }}>
+                  <Text strong style={{ wordBreak: 'break-word' }}>
+                    {row.student.lastName} {row.student.firstName}
+                  </Text>
+                  <Text type="secondary" style={{ fontSize: 12 }}>
+                    {row.student.group?.name ?? 'Без групи'}
+                  </Text>
+                  <Tag color={PAYMENT_STATUS_COLORS[row.status]} style={{ marginInlineEnd: 0, width: 'fit-content' }}>
+                    {PAYMENT_STATUS_LABELS[row.status]}
+                  </Tag>
+                  {row.currentPayment ? (
+                    <Text type="secondary" style={{ fontSize: 12, wordBreak: 'break-word' }}>
+                      {row.currentPayment.amount} {row.currentPayment.currency} ·{' '}
+                      {row.currentPayment.purpose}
+                    </Text>
+                  ) : null}
+                </Flex>
+                {row.currentPayment ? (
+                  <PaymentRowActions
+                    label={row.currentPayment.purpose}
+                    canManage
+                    canMarkPaid={row.currentPayment.status === 'NOT_PAID'}
+                    onView={() => setViewPaymentId(row.currentPayment!.id)}
+                    onEdit={() => setEditPaymentId(row.currentPayment!.id)}
+                    onMarkPaid={() => markPaid(row.currentPayment!.id)}
+                  />
+                ) : null}
+              </Flex>
+            </div>
+          </List.Item>
+        )}
+      />
+      {overviewTotal > DEFAULT_TABLE_PAGE_SIZE ? (
+        <Flex justify="center">
+          <Pagination
+            current={page}
+            pageSize={DEFAULT_TABLE_PAGE_SIZE}
+            total={overviewTotal}
+            size="small"
+            showSizeChanger={false}
+            onChange={setPage}
+          />
+        </Flex>
+      ) : null}
+    </Flex>
+  ) : (
+    <Table
+      rowKey={(row) => row.student.id}
+      tableLayout="fixed"
+      rowSelection={rowSelection}
+      loading={isLoading || isFetching}
+      dataSource={overviewRows}
+      pagination={{
+        current: page,
+        pageSize: DEFAULT_TABLE_PAGE_SIZE,
+        total: overviewTotal,
+        onChange: setPage,
+        showSizeChanger: false,
+      }}
+      columns={overviewColumns}
+    />
+  );
+
   return (
     <Flex vertical gap={16}>
       <Flex align="center" justify="space-between" gap={12} wrap>
@@ -149,64 +293,7 @@ export const PaymentsPage = () => {
                   />
                 </Flex>
 
-                <Table
-                  rowKey={(row) => row.student.id}
-                  rowSelection={rowSelection}
-                  loading={isLoading || isFetching}
-                  dataSource={data?.students ?? []}
-                  pagination={{
-                    current: page,
-                    pageSize: DEFAULT_TABLE_PAGE_SIZE,
-                    total: data?.pagination.total ?? 0,
-                    onChange: setPage,
-                    showSizeChanger: false,
-                  }}
-                  columns={[
-                    {
-                      title: 'Студент',
-                      key: 'student',
-                      render: (_, row) => `${row.student.lastName} ${row.student.firstName}`,
-                    },
-                    {
-                      title: 'Група',
-                      key: 'group',
-                      render: (_, row) => row.student.group?.name ?? '—',
-                    },
-                    {
-                      title: 'Статус',
-                      dataIndex: 'status',
-                      render: (value: PaymentStatus) => (
-                        <Tag color={PAYMENT_STATUS_COLORS[value]}>
-                          {PAYMENT_STATUS_LABELS[value]}
-                        </Tag>
-                      ),
-                    },
-                    {
-                      title: 'Остання оплата',
-                      key: 'current',
-                      render: (_, row) =>
-                        row.currentPayment
-                          ? `${row.currentPayment.amount} ${row.currentPayment.currency} · ${row.currentPayment.purpose}`
-                          : '—',
-                    },
-                    {
-                      title: 'Дії',
-                      key: 'actions',
-                      width: 80,
-                      render: (_, row) =>
-                        row.currentPayment ? (
-                          <PaymentRowActions
-                            label={row.currentPayment.purpose}
-                            canManage
-                            canMarkPaid={row.currentPayment.status === 'NOT_PAID'}
-                            onView={() => setViewPaymentId(row.currentPayment!.id)}
-                            onEdit={() => setEditPaymentId(row.currentPayment!.id)}
-                            onMarkPaid={() => markPaid(row.currentPayment!.id)}
-                          />
-                        ) : null,
-                    },
-                  ]}
-                />
+                {overviewTable}
               </Flex>
             ),
           },

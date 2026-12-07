@@ -48,7 +48,7 @@ export const TeacherDashboardPage = () => {
         logoUrl={data.organization.logoUrl}
         organizationName={data.organization.name}
         extra={
-          <Button type="primary" onClick={() => navigate(primaryTo)}>
+          <Button type="primary" block onClick={() => navigate(primaryTo)}>
             {nextLesson ? 'До заняття' : 'Розклад'}
           </Button>
         }

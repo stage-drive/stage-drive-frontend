@@ -1,6 +1,20 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Alert, Button, Dropdown, Flex, Pagination, Select, Table, Tag, Typography } from 'antd';
+import {
+  Alert,
+  Button,
+  Dropdown,
+  Flex,
+  Grid,
+  List,
+  Pagination,
+  Select,
+  Table,
+  Tag,
+  Typography,
+  theme,
+} from 'antd';
+import type { TableColumnsType } from 'antd';
 import { EllipsisOutlined, EyeOutlined } from '@ant-design/icons';
 import {
   ATTEMPT_STATUS_COLORS,
@@ -41,6 +55,9 @@ interface TestAttemptsPageProps {
 
 export const TestAttemptsPage = ({ listPath = '/admin/tests' }: TestAttemptsPageProps) => {
   const navigate = useNavigate();
+  const screens = Grid.useBreakpoint();
+  const isMobile = !screens.md;
+  const { token } = theme.useToken();
   const { rowSelection } = useTableSelection();
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState<AttemptStatus>();
@@ -53,6 +70,78 @@ export const TestAttemptsPage = ({ listPath = '/admin/tests' }: TestAttemptsPage
   });
 
   const attempts = data?.attempts ?? [];
+  const total = data?.pagination?.total ?? attempts.length;
+
+  const openActions = (row: TestAttempt) => (
+    <Dropdown
+      trigger={['click']}
+      menu={{
+        items: [{ key: 'open', icon: <EyeOutlined />, label: 'Відкрити' }],
+        onClick: ({ key }) => {
+          if (key === 'open') navigate(`${listPath}/attempts/${row.id}`);
+        },
+      }}
+    >
+      <Button
+        type="text"
+        icon={<EllipsisOutlined />}
+        aria-label={`Дії для ${studentName(row)}`}
+      />
+    </Dropdown>
+  );
+
+  const desktopColumns: TableColumnsType<TestAttempt> = [
+    {
+      title: 'Студент',
+      key: 'student',
+      ellipsis: true,
+      render: (_, row) => studentName(row),
+    },
+    {
+      title: 'Тест',
+      key: 'test',
+      ellipsis: true,
+      render: (_, row) => row.testName ?? row.testId,
+    },
+    {
+      title: 'Група',
+      dataIndex: 'groupName',
+      responsive: ['md'],
+      render: (value?: string | null) => value || '—',
+    },
+    {
+      title: 'Спроба',
+      dataIndex: 'attemptNumber',
+      responsive: ['lg'],
+    },
+    {
+      title: 'Статус',
+      dataIndex: 'status',
+      render: (value: AttemptStatus) => (
+        <Tag color={ATTEMPT_STATUS_COLORS[value]}>{ATTEMPT_STATUS_LABELS[value]}</Tag>
+      ),
+    },
+    {
+      title: 'Результат',
+      key: 'result',
+      responsive: ['sm'],
+      render: (_, row) =>
+        row.result ? (
+          <Tag color={TEST_RESULT_COLORS[row.result]}>
+            {TEST_RESULT_LABELS[row.result]}
+            {row.scorePercent != null ? ` · ${row.scorePercent}%` : ''}
+          </Tag>
+        ) : (
+          '—'
+        ),
+    },
+    {
+      title: 'Дії',
+      key: 'actions',
+      width: 80,
+      render: (_, row) => <Flex justify="end">{openActions(row)}</Flex>,
+    },
+  ];
 
   return (
     <Flex vertical gap={16}>
@@ -108,86 +197,91 @@ export const TestAttemptsPage = ({ listPath = '/admin/tests' }: TestAttemptsPage
         />
       </Flex>
 
-      <Table
-        rowKey="id"
-        rowSelection={rowSelection}
-        loading={isLoading || isFetching}
-        dataSource={attempts}
-        locale={{ emptyText: 'Спроб ще немає' }}
-        pagination={false}
-        columns={[
-          {
-            title: 'Студент',
-            key: 'student',
-            render: (_, row) => studentName(row),
-          },
-          {
-            title: 'Тест',
-            key: 'test',
-            render: (_, row) => row.testName ?? row.testId,
-          },
-          {
-            title: 'Група',
-            dataIndex: 'groupName',
-            render: (value?: string | null) => value || '—',
-          },
-          {
-            title: 'Спроба',
-            dataIndex: 'attemptNumber',
-          },
-          {
-            title: 'Статус',
-            dataIndex: 'status',
-            render: (value: AttemptStatus) => (
-              <Tag color={ATTEMPT_STATUS_COLORS[value]}>{ATTEMPT_STATUS_LABELS[value]}</Tag>
-            ),
-          },
-          {
-            title: 'Результат',
-            key: 'result',
-            render: (_, row) =>
-              row.result ? (
-                <Tag color={TEST_RESULT_COLORS[row.result]}>
-                  {TEST_RESULT_LABELS[row.result]}
-                  {row.scorePercent != null ? ` · ${row.scorePercent}%` : ''}
-                </Tag>
-              ) : (
-                '—'
-              ),
-          },
-          {
-            title: 'Дії',
-            key: 'actions',
-            width: 80,
-            render: (_, row) => (
-              <Flex justify="end">
-                <Dropdown
-                  trigger={['click']}
-                  menu={{
-                    items: [{ key: 'open', icon: <EyeOutlined />, label: 'Відкрити' }],
-                    onClick: ({ key }) => {
-                      if (key === 'open') navigate(`${listPath}/attempts/${row.id}`);
-                    },
+      {isMobile ? (
+        <Flex vertical gap={8} style={{ width: '100%', minWidth: 0 }}>
+          <List
+            loading={isLoading || isFetching}
+            split={false}
+            dataSource={attempts}
+            locale={{ emptyText: 'Спроб ще немає' }}
+            renderItem={(row) => (
+              <List.Item style={{ padding: '0 0 8px', border: 'none' }}>
+                <div
+                  style={{
+                    width: '100%',
+                    minWidth: 0,
+                    padding: '12px 14px',
+                    borderRadius: 12,
+                    border: `1px solid ${token.colorBorderSecondary}`,
+                    background: token.colorBgContainer,
+                    boxSizing: 'border-box',
                   }}
                 >
-                  <Button
-                    type="text"
-                    icon={<EllipsisOutlined />}
-                    aria-label={`Дії для ${studentName(row)}`}
-                  />
-                </Dropdown>
-              </Flex>
-            ),
-          },
-        ]}
-      />
-      <Pagination
-        current={page}
-        pageSize={DEFAULT_TABLE_PAGE_SIZE}
-        total={data?.pagination?.total ?? attempts.length}
-        onChange={setPage}
-        showSizeChanger={false}
-      />
+                  <Flex justify="space-between" gap={8} align="flex-start">
+                    <Flex vertical gap={6} style={{ minWidth: 0, flex: 1 }}>
+                      <Text strong style={{ wordBreak: 'break-word' }}>
+                        {studentName(row)}
+                      </Text>
+                      <Text type="secondary" style={{ fontSize: 12 }}>
+                        {row.testName ?? row.testId}
+                        {row.groupName ? ` · ${row.groupName}` : ''}
+                      </Text>
+                      <Text type="secondary" style={{ fontSize: 12 }}>
+                        Спроба {row.attemptNumber}
+                      </Text>
+                      <Flex gap={6} wrap>
+                        <Tag
+                          color={ATTEMPT_STATUS_COLORS[row.status]}
+                          style={{ marginInlineEnd: 0 }}
+                        >
+                          {ATTEMPT_STATUS_LABELS[row.status]}
+                        </Tag>
+                        {row.result ? (
+                          <Tag color={TEST_RESULT_COLORS[row.result]} style={{ marginInlineEnd: 0 }}>
+                            {TEST_RESULT_LABELS[row.result]}
+                            {row.scorePercent != null ? ` · ${row.scorePercent}%` : ''}
+                          </Tag>
+                        ) : null}
+                      </Flex>
+                    </Flex>
+                    {openActions(row)}
+                  </Flex>
+                </div>
+              </List.Item>
+            )}
+          />
+          <Flex justify="center">
+            <Pagination
+              current={page}
+              pageSize={DEFAULT_TABLE_PAGE_SIZE}
+              total={total}
+              onChange={setPage}
+              showSizeChanger={false}
+              size="small"
+            />
+          </Flex>
+        </Flex>
+      ) : (
+        <>
+          <Table
+            rowKey="id"
+            tableLayout="fixed"
+            rowSelection={rowSelection}
+            loading={isLoading || isFetching}
+            dataSource={attempts}
+            locale={{ emptyText: 'Спроб ще немає' }}
+            pagination={false}
+            columns={desktopColumns}
+          />
+          <Pagination
+            current={page}
+            pageSize={DEFAULT_TABLE_PAGE_SIZE}
+            total={total}
+            onChange={setPage}
+            showSizeChanger={false}
+          />
+        </>
+      )}
     </Flex>
   );
 };

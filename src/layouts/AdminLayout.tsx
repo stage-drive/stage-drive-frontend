@@ -98,5 +98,10 @@ const adminMenuItems: AppNavItem[] = [
 ];
 
 export const AdminLayout = () => (
-  <BaseLayout roleTitle="Адміністратор" menuItems={adminMenuItems} routePrefix="/admin" />
+  <BaseLayout
+    roleTitle="Адміністратор"
+    menuItems={adminMenuItems}
+    routePrefix="/admin"
+    mobileNav
+  />
 );

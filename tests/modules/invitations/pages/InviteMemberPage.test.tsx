@@ -86,7 +86,7 @@ describe('InviteMemberPage', () => {
     renderWithProviders(<InviteMemberPage />);
 
     expect(screen.getByText('student@example.com')).toBeInTheDocument();
-    expect(screen.getByText('Студент')).toBeInTheDocument();
+    expect(screen.getByText(/Студент/)).toBeInTheDocument();
     expect(screen.getByText('Очікує активації')).toBeInTheDocument();
     expect(screen.getByText('Надіслано · 1')).toBeInTheDocument();
   });

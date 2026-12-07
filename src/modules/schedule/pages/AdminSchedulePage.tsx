@@ -7,6 +7,8 @@ import {
   Card,
   Dropdown,
   Flex,
+  Grid,
+  List,
   Radio,
   Segmented,
   Select,
@@ -14,6 +16,7 @@ import {
   Table,
   Tag,
   Typography,
+  theme,
 } from 'antd';
 import {
   CalendarOutlined,
@@ -89,10 +92,21 @@ const STATUS_OPTIONS: Array<{ value: LessonStatus | 'ALL'; label: string }> = [
 export const AdminSchedulePage = () => {
   const { message, modal } = App.useApp();
   const navigate = useNavigate();
+  const screens = Grid.useBreakpoint();
+  const isMobile = !screens.md;
+  const { token } = theme.useToken();
   const { rowSelection } = useTableSelection();
   const [kind, setKind] = useState<ScheduleKind>('THEORY');
-  const [layout, setLayout] = useState<ScheduleLayout>('calendar');
-  const [mode, setMode] = useState<ScheduleViewMode>('week');
+  const [layout, setLayout] = useState<ScheduleLayout>(() =>
+    typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches
+      ? 'table'
+      : 'calendar',
+  );
+  const [mode, setMode] = useState<ScheduleViewMode>(() =>
+    typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches
+      ? 'day'
+      : 'week',
+  );
   const [cursor, setCursor] = useState(() => todayKey('Europe/Kyiv'));
   const [status, setStatus] = useState<LessonStatus | 'ALL'>('ALL');
   const [instructorId, setInstructorId] = useState<string>();
@@ -346,11 +360,13 @@ export const AdminSchedulePage = () => {
       <Flex gap={12} wrap align="center">
         <Segmented<ScheduleLayout>
           value={layout}
+          block={isMobile}
           onChange={setLayout}
           options={[
             { label: 'Календар', value: 'calendar', icon: <CalendarOutlined /> },
             { label: 'Таблиця', value: 'table', icon: <UnorderedListOutlined /> },
           ]}
+          style={isMobile ? { width: '100%' } : undefined}
         />
         <Radio.Group
           value={kind}
@@ -370,7 +386,7 @@ export const AdminSchedulePage = () => {
           <Select
             allowClear
             placeholder="Інструктор"
-            style={{ minWidth: 220 }}
+            style={{ minWidth: isMobile ? '100%' : 220, width: isMobile ? '100%' : undefined }}
             value={instructorId}
             options={instructors}
             onChange={setInstructorId}
@@ -381,7 +397,7 @@ export const AdminSchedulePage = () => {
             showSearch
             optionFilterProp="label"
             placeholder="Викладач"
-            style={{ minWidth: 220 }}
+            style={{ minWidth: isMobile ? '100%' : 220, width: isMobile ? '100%' : undefined }}
             loading={teachersQuery.isLoading}
             value={teacherId}
             options={teachers}
@@ -389,7 +405,7 @@ export const AdminSchedulePage = () => {
           />
         )}
         <Select
-          style={{ minWidth: 180 }}
+          style={{ minWidth: isMobile ? '100%' : 180, width: isMobile ? '100%' : undefined }}
           value={status}
           options={STATUS_OPTIONS}
           onChange={setStatus}
@@ -430,130 +446,336 @@ export const AdminSchedulePage = () => {
               </Flex>
               <Segmented
                 value={mode}
+                block={isMobile}
                 onChange={(value) => setMode(value as ScheduleViewMode)}
                 options={[
                   { label: 'День', value: 'day' },
                   { label: 'Тиждень', value: 'week' },
                   { label: 'Місяць', value: 'month' },
                 ]}
+                style={isMobile ? { width: '100%' } : undefined}
               />
             </Flex>
 
             {kind === 'THEORY' ? (
-              <Table<TheoryLesson>
-                rowKey="id"
-                rowSelection={rowSelection}
-                dataSource={sortedTheory}
-                pagination={{
-                  pageSize: DEFAULT_TABLE_PAGE_SIZE,
-                  showSizeChanger: false,
-                }}
-                locale={{ emptyText: 'Немає теоретичних занять у цьому періоді' }}
-                onRow={(row) => ({
-                  onClick: () => selectLesson(row.id),
-                  style: { cursor: 'pointer' },
-                })}
-                columns={[
-                  {
-                    title: 'Дата',
-                    key: 'when',
-                    width: 180,
-                    render: (_, row) => formatLessonTime(row.scheduledAt, timeZone),
-                  },
-                  {
-                    title: 'Тема',
-                    dataIndex: 'topic',
-                    render: (value: string, row) => {
-                      const format = theoryLessonFormat(row);
-                      return (
-                        <Flex vertical gap={2}>
-                          <Text>{value}</Text>
-                          {format ? (
-                            <Tag
-                              color={THEORY_FORMAT_COLORS[format]}
-                              style={{ width: 'fit-content', marginInlineEnd: 0 }}
-                            >
-                              {THEORY_FORMAT_LABELS[format]}
-                            </Tag>
-                          ) : null}
-                        </Flex>
-                      );
+              isMobile ? (
+                <List
+                  split={false}
+                  dataSource={sortedTheory}
+                  locale={{ emptyText: 'Немає теоретичних занять у цьому періоді' }}
+                  renderItem={(row) => {
+                    const format = theoryLessonFormat(row);
+                    return (
+                      <List.Item style={{ padding: '0 0 8px', border: 'none' }}>
+                        <div
+                          role="button"
+                          tabIndex={0}
+                          onClick={() => selectLesson(row.id)}
+                          onKeyDown={(event) => {
+                            if (event.key === 'Enter' || event.key === ' ') {
+                              event.preventDefault();
+                              selectLesson(row.id);
+                            }
+                          }}
+                          style={{
+                            width: '100%',
+                            minWidth: 0,
+                            padding: '12px 14px',
+                            borderRadius: 12,
+                            border: `1px solid ${token.colorBorderSecondary}`,
+                            background: token.colorBgContainer,
+                            boxSizing: 'border-box',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          <Flex justify="space-between" gap={8} align="flex-start">
+                            <Flex vertical gap={6} style={{ minWidth: 0, flex: 1 }}>
+                              <Text strong style={{ wordBreak: 'break-word' }}>
+                                {row.topic}
+                              </Text>
+                              <Text type="secondary" style={{ fontSize: 12 }}>
+                                {formatLessonTime(row.scheduledAt, timeZone)}
+                              </Text>
+                              <Text type="secondary" style={{ fontSize: 12 }} ellipsis>
+                                {row.group.name} · {personName(row.teacher)}
+                              </Text>
+                              <Flex gap={4} wrap>
+                                <Tag
+                                  color={LESSON_STATUS_COLORS[row.status]}
+                                  style={{ marginInlineEnd: 0 }}
+                                >
+                                  {LESSON_STATUS_LABELS[row.status]}
+                                </Tag>
+                                {format ? (
+                                  <Tag
+                                    color={THEORY_FORMAT_COLORS[format]}
+                                    style={{ marginInlineEnd: 0 }}
+                                  >
+                                    {THEORY_FORMAT_LABELS[format]}
+                                  </Tag>
+                                ) : null}
+                              </Flex>
+                            </Flex>
+                            <div onClick={(event) => event.stopPropagation()}>
+                              <Dropdown
+                                trigger={['click']}
+                                menu={{
+                                  items: [
+                                    { key: 'open', label: 'Відкрити' },
+                                    ...(row.status === 'SCHEDULED'
+                                      ? [
+                                          { key: 'edit', label: 'Редагувати' },
+                                          { key: 'move', label: 'Перенести' },
+                                          { key: 'cancel', label: 'Скасувати', danger: true },
+                                        ]
+                                      : []),
+                                    { key: 'delete', label: 'Видалити', danger: true },
+                                  ],
+                                  onClick: ({ key }) => {
+                                    if (key === 'open') selectLesson(row.id);
+                                    if (key === 'edit') {
+                                      selectLesson(row.id);
+                                      setEditingTheory(row);
+                                    }
+                                    if (key === 'move') {
+                                      selectLesson(row.id);
+                                      setActionError(null);
+                                      setMovingTheory(row);
+                                    }
+                                    if (key === 'cancel') {
+                                      selectLesson(row.id);
+                                      setCancellingTheory(row);
+                                    }
+                                    if (key === 'delete') removeTheory(row);
+                                  },
+                                }}
+                              >
+                                <Button
+                                  type="text"
+                                  size="small"
+                                  icon={<EllipsisOutlined />}
+                                  aria-label={`Дії для ${row.topic}`}
+                                />
+                              </Dropdown>
+                            </div>
+                          </Flex>
+                        </div>
+                      </List.Item>
+                    );
+                  }}
+                />
+              ) : (
+                <Table<TheoryLesson>
+                  rowKey="id"
+                  tableLayout="fixed"
+                  rowSelection={rowSelection}
+                  dataSource={sortedTheory}
+                  pagination={{
+                    pageSize: DEFAULT_TABLE_PAGE_SIZE,
+                    showSizeChanger: false,
+                  }}
+                  locale={{ emptyText: 'Немає теоретичних занять у цьому періоді' }}
+                  onRow={(row) => ({
+                    onClick: () => selectLesson(row.id),
+                    style: { cursor: 'pointer' },
+                  })}
+                  columns={[
+                    {
+                      title: 'Дата',
+                      key: 'when',
+                      width: 180,
+                      render: (_, row) => formatLessonTime(row.scheduledAt, timeZone),
                     },
-                  },
-                  {
-                    title: 'Група',
-                    key: 'group',
-                    render: (_, row) => row.group.name,
-                  },
-                  {
-                    title: 'Викладач',
-                    key: 'teacher',
-                    render: (_, row) => personName(row.teacher),
-                  },
-                  {
-                    title: 'Статус',
-                    dataIndex: 'status',
-                    width: 140,
-                    render: (value: LessonStatus) => (
-                      <Tag color={LESSON_STATUS_COLORS[value]}>{LESSON_STATUS_LABELS[value]}</Tag>
-                    ),
-                  },
-                  {
-                    title: 'Дії',
-                    key: 'actions',
-                    width: 80,
-                    render: (_, row) => {
-                      const items = [
-                        { key: 'open', label: 'Відкрити' },
-                        ...(row.status === 'SCHEDULED'
-                          ? [
-                              { key: 'edit', label: 'Редагувати' },
-                              { key: 'move', label: 'Перенести' },
-                              { key: 'cancel', label: 'Скасувати', danger: true },
-                            ]
-                          : []),
-                        { key: 'delete', label: 'Видалити', danger: true },
-                      ];
-                      return (
-                        <Flex justify="end" onClick={(event) => event.stopPropagation()}>
+                    {
+                      title: 'Тема',
+                      dataIndex: 'topic',
+                      ellipsis: true,
+                      render: (value: string, row) => {
+                        const format = theoryLessonFormat(row);
+                        return (
+                          <Flex vertical gap={2}>
+                            <Text>{value}</Text>
+                            {format ? (
+                              <Tag
+                                color={THEORY_FORMAT_COLORS[format]}
+                                style={{ width: 'fit-content', marginInlineEnd: 0 }}
+                              >
+                                {THEORY_FORMAT_LABELS[format]}
+                              </Tag>
+                            ) : null}
+                          </Flex>
+                        );
+                      },
+                    },
+                    {
+                      title: 'Група',
+                      key: 'group',
+                      ellipsis: true,
+                      responsive: ['md'],
+                      render: (_, row) => row.group.name,
+                    },
+                    {
+                      title: 'Викладач',
+                      key: 'teacher',
+                      ellipsis: true,
+                      responsive: ['lg'],
+                      render: (_, row) => personName(row.teacher),
+                    },
+                    {
+                      title: 'Статус',
+                      dataIndex: 'status',
+                      width: 140,
+                      render: (value: LessonStatus) => (
+                        <Tag color={LESSON_STATUS_COLORS[value]}>
+                          {LESSON_STATUS_LABELS[value]}
+                        </Tag>
+                      ),
+                    },
+                    {
+                      title: 'Дії',
+                      key: 'actions',
+                      width: 64,
+                      render: (_, row) => {
+                        const items = [
+                          { key: 'open', label: 'Відкрити' },
+                          ...(row.status === 'SCHEDULED'
+                            ? [
+                                { key: 'edit', label: 'Редагувати' },
+                                { key: 'move', label: 'Перенести' },
+                                { key: 'cancel', label: 'Скасувати', danger: true },
+                              ]
+                            : []),
+                          { key: 'delete', label: 'Видалити', danger: true },
+                        ];
+                        return (
+                          <Flex justify="end" onClick={(event) => event.stopPropagation()}>
+                            <Dropdown
+                              trigger={['click']}
+                              menu={{
+                                items,
+                                onClick: ({ key }) => {
+                                  if (key === 'open') selectLesson(row.id);
+                                  if (key === 'edit') {
+                                    selectLesson(row.id);
+                                    setEditingTheory(row);
+                                  }
+                                  if (key === 'move') {
+                                    selectLesson(row.id);
+                                    setActionError(null);
+                                    setMovingTheory(row);
+                                  }
+                                  if (key === 'cancel') {
+                                    selectLesson(row.id);
+                                    setCancellingTheory(row);
+                                  }
+                                  if (key === 'delete') removeTheory(row);
+                                },
+                              }}
+                            >
+                              <Button
+                                type="text"
+                                icon={<EllipsisOutlined />}
+                                aria-label={`Дії для ${row.topic}`}
+                              />
+                            </Dropdown>
+                          </Flex>
+                        );
+                      },
+                    },
+                  ]}
+                />
+              )
+            ) : isMobile ? (
+              <List
+                split={false}
+                dataSource={sortedPractice}
+                locale={{ emptyText: 'Немає практичних занять у цьому періоді' }}
+                renderItem={(row) => (
+                  <List.Item style={{ padding: '0 0 8px', border: 'none' }}>
+                    <div
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => selectLesson(row.id)}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter' || event.key === ' ') {
+                          event.preventDefault();
+                          selectLesson(row.id);
+                        }
+                      }}
+                      style={{
+                        width: '100%',
+                        minWidth: 0,
+                        padding: '12px 14px',
+                        borderRadius: 12,
+                        border: `1px solid ${token.colorBorderSecondary}`,
+                        background: token.colorBgContainer,
+                        boxSizing: 'border-box',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <Flex justify="space-between" gap={8} align="flex-start">
+                        <Flex vertical gap={6} style={{ minWidth: 0, flex: 1 }}>
+                          <Text strong style={{ wordBreak: 'break-word' }}>
+                            {personName(row.student) || 'Вільний слот'}
+                          </Text>
+                          <Text type="secondary" style={{ fontSize: 12 }}>
+                            {formatLessonTime(row.scheduledAt, timeZone)}
+                          </Text>
+                          <Text type="secondary" style={{ fontSize: 12 }} ellipsis>
+                            {personName(row.instructor)}
+                            {row.car?.plateNumber ? ` · ${row.car.plateNumber}` : ''}
+                          </Text>
+                          <Tag
+                            color={LESSON_STATUS_COLORS[row.status]}
+                            style={{ marginInlineEnd: 0, width: 'fit-content' }}
+                          >
+                            {LESSON_STATUS_LABELS[row.status]}
+                          </Tag>
+                        </Flex>
+                        <div onClick={(event) => event.stopPropagation()}>
                           <Dropdown
                             trigger={['click']}
                             menu={{
-                              items,
+                              items: [
+                                { key: 'open', label: 'Відкрити' },
+                                ...(row.status === 'SCHEDULED'
+                                  ? [
+                                      { key: 'move', label: 'Перенести' },
+                                      { key: 'cancel', label: 'Скасувати', danger: true },
+                                    ]
+                                  : []),
+                              ],
                               onClick: ({ key }) => {
                                 if (key === 'open') selectLesson(row.id);
-                                if (key === 'edit') {
-                                  selectLesson(row.id);
-                                  setEditingTheory(row);
-                                }
                                 if (key === 'move') {
                                   selectLesson(row.id);
                                   setActionError(null);
-                                  setMovingTheory(row);
+                                  setMovingPractice(row);
                                 }
                                 if (key === 'cancel') {
                                   selectLesson(row.id);
-                                  setCancellingTheory(row);
+                                  setCancellingPractice(row);
                                 }
-                                if (key === 'delete') removeTheory(row);
                               },
                             }}
                           >
                             <Button
                               type="text"
+                              size="small"
                               icon={<EllipsisOutlined />}
-                              aria-label={`Дії для ${row.topic}`}
+                              aria-label={`Дії для заняття ${personName(row.student) || row.id}`}
                             />
                           </Dropdown>
-                        </Flex>
-                      );
-                    },
-                  },
-                ]}
+                        </div>
+                      </Flex>
+                    </div>
+                  </List.Item>
+                )}
               />
             ) : (
               <Table<PracticeLesson>
                 rowKey="id"
+                tableLayout="fixed"
                 rowSelection={rowSelection}
                 dataSource={sortedPractice}
                 pagination={{
@@ -575,16 +797,20 @@ export const AdminSchedulePage = () => {
                   {
                     title: 'Студент',
                     key: 'student',
+                    ellipsis: true,
                     render: (_, row) => personName(row.student) || '—',
                   },
                   {
                     title: 'Інструктор',
                     key: 'instructor',
+                    ellipsis: true,
+                    responsive: ['md'],
                     render: (_, row) => personName(row.instructor),
                   },
                   {
                     title: 'Авто',
                     key: 'car',
+                    responsive: ['lg'],
                     render: (_, row) => row.car?.plateNumber ?? '—',
                   },
                   {
@@ -598,7 +824,7 @@ export const AdminSchedulePage = () => {
                   {
                     title: 'Дії',
                     key: 'actions',
-                    width: 80,
+                    width: 64,
                     render: (_, row) => {
                       const items = [
                         { key: 'open', label: 'Відкрити' },
