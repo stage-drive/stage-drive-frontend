@@ -105,6 +105,7 @@ export interface InstructorDashboard {
   stats: {
     studentsTotal: number;
     upcomingLessonsTotal: number;
+    pendingRequestsTotal?: number;
   };
   upcomingLessons: Array<{
     id: string;

@@ -1,155 +1,161 @@
-import { fireEvent, screen } from '@testing-library/react';
-import { InviteAdminPage } from '@/modules/invitations/pages/InviteAdminPage';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, expect, test, vi } from 'vitest';
-import { renderWithProviders } from '../../../test-utils';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, renderWithProviders, screen, waitFor } from '../../../test-utils';
+import { InviteAdminPage } from '@/modules/invitations/pages/InviteAdminPage';
 
-const mockInvite = vi.hoisted(() =>
-  vi.fn(() => ({
-    unwrap: vi.fn().mockResolvedValue({}),
-  }))
-);
-
-vi.mock('@/store/api/endpoints/invitationsApi', () => ({
-  useSendInvitationMutation: () => [mockInvite],
+const {
+  mockInvite,
+  mockCancelInvitation,
+  mockResendInvitation,
+  mockGetMembers,
+  mockRefetch,
+} = vi.hoisted(() => ({
+  mockInvite: vi.fn(),
+  mockCancelInvitation: vi.fn(),
+  mockResendInvitation: vi.fn(),
+  mockGetMembers: vi.fn(),
+  mockRefetch: vi.fn(),
 }));
+
+vi.mock('@/store/api/endpoints/invitationsApi', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/store/api/endpoints/invitationsApi')>();
+  return {
+    ...actual,
+    useSendInvitationMutation: () => [mockInvite, { isLoading: false }],
+    useCancelInvitationMutation: () => [mockCancelInvitation, { isLoading: false }],
+    useResendInvitationMutation: () => [mockResendInvitation, { isLoading: false }],
+  };
+});
+
+vi.mock('@/store/api/endpoints/usersApi', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/store/api/endpoints/usersApi')>();
+  return {
+    ...actual,
+    useGetOrganizationMembersQuery: mockGetMembers,
+  };
+});
 
 describe('InviteAdminPage', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    mockInvite.mockReset().mockReturnValue({ unwrap: () => Promise.resolve({}) });
+    mockCancelInvitation.mockReset().mockReturnValue({ unwrap: () => Promise.resolve({}) });
+    mockResendInvitation.mockReset().mockReturnValue({ unwrap: () => Promise.resolve({}) });
+    mockRefetch.mockReset();
+    mockGetMembers.mockReset().mockReturnValue({
+      data: { users: [], pagination: { total: 0, page: 1, limit: 10, totalPages: 0 } },
+      isLoading: false,
+      isFetching: false,
+      error: undefined,
+      refetch: mockRefetch,
+    });
   });
 
-  test('renders Open Modal button', () => {
+  it('renders Open Modal button', () => {
     renderWithProviders(<InviteAdminPage />);
 
-    expect(screen.getByRole('button', { name: 'Open Modal' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Додати адміністратора/ })).toBeInTheDocument();
   });
 
-  test('shows invitation form when modal is opened', async () => {
+  it('shows invitation form when modal is opened', async () => {
     const user = userEvent.setup();
-
     renderWithProviders(<InviteAdminPage />);
 
-    await user.click(screen.getByRole('button', { name: 'Open Modal' }));
+    await user.click(screen.getByRole('button', { name: /Додати адміністратора/ }));
 
-    expect(screen.getByRole('textbox', { name: 'FirstName' })).toBeInTheDocument();
-
-    expect(screen.getByRole('textbox', { name: 'LastName' })).toBeInTheDocument();
-
-    expect(screen.getByRole('textbox', { name: 'Email' })).toBeInTheDocument();
-
-    expect(screen.getByRole('textbox', { name: 'Phone' })).toBeInTheDocument();
+    expect(screen.getByLabelText("Ім'я та по батькові")).toBeInTheDocument();
+    expect(screen.getByLabelText('Прізвище')).toBeInTheDocument();
+    expect(screen.getByLabelText('Email')).toBeInTheDocument();
+    expect(screen.getByLabelText('Номер телефону')).toBeInTheDocument();
   });
 
-  test('shows validation errors when submitting empty form', async () => {
+  it('shows validation errors when submitting empty form', async () => {
     const user = userEvent.setup();
-
     renderWithProviders(<InviteAdminPage />);
 
-    await user.click(screen.getByRole('button', { name: 'Open Modal' }));
+    await user.click(screen.getByRole('button', { name: /Додати адміністратора/ }));
+    await user.click(screen.getByRole('button', { name: /Надіслати запрошення/ }));
 
-    await user.click(screen.getByRole('button', { name: 'Submit' }));
-
-    expect(await screen.findByText('Please input your firstName!')).toBeInTheDocument();
-
-    expect(await screen.findByText('Please input your lastName!')).toBeInTheDocument();
-
-    expect(await screen.findByText('Please input your email!')).toBeInTheDocument();
-
-    expect(screen.queryByText('Please input your phone!')).not.toBeInTheDocument();
+    expect(await screen.findByText("Введіть ім'я")).toBeInTheDocument();
+    expect(screen.getByText('Введіть прізвище')).toBeInTheDocument();
+    expect(screen.getByText('Введіть email')).toBeInTheDocument();
+    expect(mockInvite).not.toHaveBeenCalled();
   });
 
-  test('sends invitation with form values', async () => {
+  it('sends invitation with form values', async () => {
     const user = userEvent.setup();
-
     renderWithProviders(<InviteAdminPage />);
 
-    await user.click(screen.getByRole('button', { name: 'Open Modal' }));
+    await user.click(screen.getByRole('button', { name: /Додати адміністратора/ }));
 
-    fireEvent.change(screen.getByRole('textbox', { name: 'FirstName' }), {
+    fireEvent.change(screen.getByLabelText("Ім'я та по батькові"), {
       target: { value: 'Eduard' },
     });
-
-    fireEvent.change(screen.getByRole('textbox', { name: 'LastName' }), {
-      target: { value: 'Bilan' },
-    });
-
-    fireEvent.change(screen.getByRole('textbox', { name: 'Email' }), {
+    fireEvent.change(screen.getByLabelText('Прізвище'), { target: { value: 'Bilan' } });
+    fireEvent.change(screen.getByLabelText('Email'), {
       target: { value: 'eduard@example.com' },
     });
-
-    fireEvent.change(screen.getByRole('textbox', { name: 'Phone' }), {
+    fireEvent.change(screen.getByLabelText('Номер телефону'), {
       target: { value: '0501234567' },
     });
 
-    await user.click(screen.getByRole('button', { name: 'Submit' }));
+    await user.click(screen.getByRole('button', { name: /Надіслати запрошення/ }));
 
-    expect(mockInvite).toHaveBeenCalledWith({
-      firstName: 'Eduard',
-      lastName: 'Bilan',
-      email: 'eduard@example.com',
-      phone: '+380501234567',
-      role: 'ADMIN',
+    await waitFor(() => {
+      expect(mockInvite).toHaveBeenCalledWith({
+        firstName: 'Eduard',
+        lastName: 'Bilan',
+        email: 'eduard@example.com',
+        phone: '+380501234567',
+        role: 'ADMIN',
+      });
     });
   });
 
-  test('shows success message after invitation is sent', async () => {
+  it('shows success message after invitation is sent', async () => {
     const user = userEvent.setup();
-
     renderWithProviders(<InviteAdminPage />);
 
-    await user.click(screen.getByRole('button', { name: 'Open Modal' }));
+    await user.click(screen.getByRole('button', { name: /Додати адміністратора/ }));
 
-    fireEvent.change(screen.getByRole('textbox', { name: 'FirstName' }), {
+    fireEvent.change(screen.getByLabelText("Ім'я та по батькові"), {
       target: { value: 'Eduard' },
     });
-
-    fireEvent.change(screen.getByRole('textbox', { name: 'LastName' }), {
-      target: { value: 'Bilan' },
-    });
-
-    fireEvent.change(screen.getByRole('textbox', { name: 'Email' }), {
+    fireEvent.change(screen.getByLabelText('Прізвище'), { target: { value: 'Bilan' } });
+    fireEvent.change(screen.getByLabelText('Email'), {
       target: { value: 'eduard@example.com' },
     });
-
-    fireEvent.change(screen.getByRole('textbox', { name: 'Phone' }), {
+    fireEvent.change(screen.getByLabelText('Номер телефону'), {
       target: { value: '+380991234567' },
     });
 
-    await user.click(screen.getByRole('button', { name: 'Submit' }));
+    await user.click(screen.getByRole('button', { name: /Надіслати запрошення/ }));
 
-    expect(await screen.findByText('success sent invitation')).toBeInTheDocument();
+    expect(await screen.findByText('Запрошення адміністратору надіслано')).toBeInTheDocument();
   });
 
-  test('shows error message when invitation request fails', async () => {
+  it('shows error message when invitation request fails', async () => {
     const user = userEvent.setup();
-
-    mockInvite.mockImplementationOnce(() => ({
-      unwrap: vi.fn().mockRejectedValue(new Error('API error')),
-    }));
+    mockInvite.mockReturnValueOnce({
+      unwrap: () => Promise.reject({ data: { message: 'API error' } }),
+    });
 
     renderWithProviders(<InviteAdminPage />);
 
-    await user.click(screen.getByRole('button', { name: 'Open Modal' }));
+    await user.click(screen.getByRole('button', { name: /Додати адміністратора/ }));
 
-    fireEvent.change(screen.getByRole('textbox', { name: 'FirstName' }), {
+    fireEvent.change(screen.getByLabelText("Ім'я та по батькові"), {
       target: { value: 'Eduard' },
     });
-
-    fireEvent.change(screen.getByRole('textbox', { name: 'LastName' }), {
-      target: { value: 'Bilan' },
-    });
-
-    fireEvent.change(screen.getByRole('textbox', { name: 'Email' }), {
+    fireEvent.change(screen.getByLabelText('Прізвище'), { target: { value: 'Bilan' } });
+    fireEvent.change(screen.getByLabelText('Email'), {
       target: { value: 'eduard@example.com' },
     });
-
-    fireEvent.change(screen.getByRole('textbox', { name: 'Phone' }), {
+    fireEvent.change(screen.getByLabelText('Номер телефону'), {
       target: { value: '+380991234567' },
     });
 
-    await user.click(screen.getByRole('button', { name: 'Submit' }));
+    await user.click(screen.getByRole('button', { name: /Надіслати запрошення/ }));
 
-    expect(await screen.findByText('error sent invitation')).toBeInTheDocument();
+    expect(await screen.findByText('API error')).toBeInTheDocument();
   });
 });

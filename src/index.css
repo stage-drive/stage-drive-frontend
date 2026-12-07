@@ -2,3 +2,24 @@
 #root {
   min-height: 100vh;
 }
+
+html,
+body {
+  overflow-x: hidden;
+}
+
+@media (max-width: 767px) {
+  .ant-table {
+    font-size: 13px;
+  }
+
+  .ant-card .ant-card-extra {
+    margin-inline-start: 0;
+  }
+
+  .ant-page-header,
+  .ant-typography h3.ant-typography,
+  h3.ant-typography {
+    word-break: break-word;
+  }
+}

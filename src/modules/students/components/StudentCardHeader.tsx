@@ -1,7 +1,6 @@
-import { Avatar, Flex, Space, Tag, Typography } from 'antd';
-import { UserOutlined } from '@ant-design/icons';
+import { Flex, Grid, Space, Tag, Typography } from 'antd';
 import { formatUkrainianPhone } from '@/shared/utils/ukrainianPhone';
-import { resolveMediaUrl } from '@/shared/utils/resolveMediaUrl';
+import { SafeAvatar } from '@/shared/components/SafeAvatar';
 import type { StudentCard } from '@/store/api/endpoints/studentsApi';
 import {
   ACCOUNT_STATUS_COLORS,
@@ -18,15 +17,30 @@ interface StudentCardHeaderProps {
 }
 
 export const StudentCardHeader = ({ card }: StudentCardHeaderProps) => {
+  const screens = Grid.useBreakpoint();
+  const isMobile = !screens.md;
   const trainingStatus = card.student?.trainingStatus;
   const category = card.student?.category;
   const transmission = card.student?.transmission;
 
   return (
-    <Flex align="flex-start" gap={16} wrap>
-      <Avatar size={72} src={resolveMediaUrl(card.avatarUrl)} icon={<UserOutlined />} />
-      <Flex vertical gap={8} style={{ minWidth: 0, flex: 1 }}>
-        <Title level={3} style={{ margin: 0 }}>
+    <Flex align="flex-start" gap={isMobile ? 12 : 16} wrap={false} style={{ width: '100%', minWidth: 0 }}>
+      <SafeAvatar
+        size={isMobile ? 56 : 72}
+        src={card.avatarUrl}
+        name={`${card.firstName} ${card.lastName}`}
+        style={{ flex: 'none' }}
+      />
+      <Flex vertical gap={isMobile ? 6 : 8} style={{ minWidth: 0, flex: 1 }}>
+        <Title
+          level={isMobile ? 4 : 3}
+          style={{
+            margin: 0,
+            wordBreak: 'normal',
+            overflowWrap: 'break-word',
+            lineHeight: 1.3,
+          }}
+        >
           {card.lastName} {card.firstName}
         </Title>
         <Space size={[8, 8]} wrap>

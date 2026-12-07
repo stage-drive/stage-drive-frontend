@@ -5,7 +5,6 @@ import {
   App,
   Button,
   Card,
-  Checkbox,
   Flex,
   Progress,
   Radio,
@@ -37,7 +36,13 @@ export const StudentTakeTestPage = () => {
   const { lessonId = '' } = useParams<{ lessonId: string }>();
   const navigate = useNavigate();
   const { message } = App.useApp();
-  const { data: lessonTest, isLoading, isError, refetch } = useGetLessonTestQuery(lessonId, {
+  const {
+    data: lessonTest,
+    isLoading,
+    isError,
+    error: lessonTestError,
+    refetch,
+  } = useGetLessonTestQuery(lessonId, {
     skip: !lessonId,
   });
   const [startAttempt, { isLoading: isStarting }] = useStartTestAttemptMutation();
@@ -112,6 +117,7 @@ export const StudentTakeTestPage = () => {
   const onStart = async () => {
     if (!lessonTest) return;
     if (activeAttempt?.status === 'IN_PROGRESS') {
+      setFinished(null);
       setAttempt({
         ...activeAttempt,
         questions: lessonTest.questions,
@@ -120,9 +126,9 @@ export const StudentTakeTestPage = () => {
     }
     try {
       const started = await startAttempt(lessonTest.id).unwrap();
+      setFinished(null);
       setAttempt(started);
       setAnswers({});
-      setFinished(null);
     } catch (err: unknown) {
       message.error(getApiErrorMessage(err, 'Не вдалося розпочати тест'));
     }
@@ -161,17 +167,37 @@ export const StudentTakeTestPage = () => {
   }
 
   if (isError || !lessonTest) {
+    const status =
+      typeof lessonTestError === 'object' &&
+      lessonTestError !== null &&
+      'status' in lessonTestError
+        ? (lessonTestError as { status?: number }).status
+        : undefined;
+    const forbidden = status === 403;
+
     return (
-      <Alert
-        type="error"
-        showIcon
-        title="Тест недоступний"
-        description="Опублікований тест для цього уроку не знайдено або немає доступу."
-        action={
-          <Button size="small" onClick={() => void refetch()}>
-            Повторити
-          </Button>
+      <Result
+        status={forbidden ? 'warning' : 'error'}
+        title={forbidden ? 'Тест уже недоступний для проходження' : 'Тест недоступний'}
+        subTitle={
+          forbidden
+            ? 'Ймовірно, тест уже складено або спроби вичерпано. Результат можна переглянути в «Мої тести».'
+            : getApiErrorMessage(
+                lessonTestError,
+                'Опублікований тест для цього уроку не знайдено або немає доступу.',
+              )
         }
+        extra={[
+          <Button key="tests" type="primary" onClick={() => navigate('/student/tests')}>
+            Мої тести
+          </Button>,
+          <Button key="theory" onClick={() => navigate('/student/theory')}>
+            До курсу
+          </Button>,
+          <Button key="retry" onClick={() => void refetch()}>
+            Повторити
+          </Button>,
+        ]}
       />
     );
   }
@@ -199,8 +225,14 @@ export const StudentTakeTestPage = () => {
           <Button key="tests" type="primary" onClick={() => navigate('/student/tests')}>
             Мої тести
           </Button>,
-          finished.result !== 'PASSED' && lessonTest.attemptsLeft > 0 ? (
-            <Button key="retry" onClick={() => void onStart()}>
+          finished.result !== 'PASSED' &&
+          finished.attemptNumber < (lessonTest.maxAttempts ?? 3) ? (
+            <Button
+              key="retry"
+              type="default"
+              loading={isStarting}
+              onClick={() => void onStart()}
+            >
               Нова спроба
             </Button>
           ) : null,
@@ -228,10 +260,32 @@ export const StudentTakeTestPage = () => {
               <Text>Ліміт часу: {lessonTest.timeLimitMinutes} хв</Text>
             ) : null}
             {lessonTest.requiresLessonRetry ? (
-              <Alert type="warning" showIcon title="Пройдіть урок ще раз." />
+              <Alert
+                type="warning"
+                showIcon
+                title="Пройдіть урок ще раз."
+                description="Ліміт спроб вичерпано. Після повторного завершення уроку знову буде 3 спроби."
+              />
             ) : null}
             {lessonTest.passed ? (
               <Alert type="success" showIcon title="Тест уже складено" />
+            ) : null}
+            {!lessonTest.canStart &&
+            !lessonTest.activeAttemptId &&
+            !lessonTest.passed &&
+            !lessonTest.requiresLessonRetry ? (
+              <Alert
+                type="info"
+                showIcon
+                title="Тест зараз недоступний"
+                description={
+                  lessonTest.unavailableReason === 'IN_PROGRESS'
+                    ? 'Є незавершена спроба — продовжіть її.'
+                    : lessonTest.unavailableReason === 'TEST_UNAVAILABLE'
+                      ? 'Спершу завершіть попередній урок: складіть його тест або позначте урок пройденим.'
+                      : 'Перевірте, що попередні уроки пройдені, а цей урок відкритий у курсі.'
+                }
+              />
             ) : null}
             <Flex gap={8} wrap>
               <Button
@@ -253,17 +307,18 @@ export const StudentTakeTestPage = () => {
   }
 
   return (
-    <Flex vertical gap={16}>
+    <Flex vertical gap={16} style={{ paddingBottom: 32 }}>
       <BreadcrumbBack />
       <Flex align="center" justify="space-between" gap={12} wrap>
         <Title level={3} style={{ margin: 0 }}>
           {lessonTest.name}
         </Title>
-        {secondsLeft != null ? (
-          <Text type={secondsLeft < 60 ? 'danger' : undefined}>
-            Залишилось: {Math.floor(secondsLeft / 60)}:{String(secondsLeft % 60).padStart(2, '0')}
-          </Text>
-        ) : null}
+        <Text type="secondary">
+          Питання: {questions.length}
+          {secondsLeft != null
+            ? ` · залишилось ${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, '0')}`
+            : ''}
+        </Text>
       </Flex>
       {secondsLeft != null && attempt.timeLimitMinutes ? (
         <Progress
@@ -274,38 +329,54 @@ export const StudentTakeTestPage = () => {
       ) : null}
 
       {questions.map((question, index) => (
-        <Card key={question.id} title={`${index + 1}. ${question.text}`}>
-          {question.type === 'MULTIPLE_CHOICE' ? (
-            <Checkbox.Group
-              style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
-              value={answers[question.id] ?? []}
-              options={question.options
-                .slice()
-                .sort((a, b) => a.position - b.position)
-                .map((option) => ({ label: option.text, value: option.id }))}
-              onChange={(value) =>
-                setAnswers((prev) => ({ ...prev, [question.id]: value as string[] }))
-              }
-            />
-          ) : (
-            <Radio.Group
-              style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
-              value={answers[question.id]?.[0]}
-              options={question.options
-                .slice()
-                .sort((a, b) => a.position - b.position)
-                .map((option) => ({ label: option.text, value: option.id }))}
-              onChange={(event) =>
-                setAnswers((prev) => ({ ...prev, [question.id]: [event.target.value] }))
-              }
-            />
-          )}
+        <Card
+          key={question.id}
+          styles={{
+            header: {
+              whiteSpace: 'normal',
+              height: 'auto',
+              minHeight: 56,
+              alignItems: 'flex-start',
+              paddingBlock: 12,
+            },
+            title: {
+              whiteSpace: 'normal',
+              overflow: 'visible',
+              textOverflow: 'unset',
+            },
+          }}
+          title={
+            <Text strong style={{ whiteSpace: 'normal', wordBreak: 'break-word' }}>
+              {index + 1}. {question.text}
+            </Text>
+          }
+        >
+          <Radio.Group
+            style={{ display: 'flex', flexDirection: 'column', gap: 8, width: '100%' }}
+            value={answers[question.id]?.[0]}
+            options={question.options
+              .slice()
+              .sort((a, b) => a.position - b.position)
+              .map((option) => ({
+                label: (
+                  <Text style={{ whiteSpace: 'normal', wordBreak: 'break-word' }}>
+                    {option.text}
+                  </Text>
+                ),
+                value: option.id,
+              }))}
+            onChange={(event) =>
+              setAnswers((prev) => ({ ...prev, [question.id]: [event.target.value] }))
+            }
+          />
         </Card>
       ))}
 
-      <Button type="primary" loading={isSubmitting} onClick={() => void onSubmit()}>
-        Завершити тест
-      </Button>
+      <Flex>
+        <Button type="primary" loading={isSubmitting} onClick={() => void onSubmit()}>
+          Завершити тест
+        </Button>
+      </Flex>
     </Flex>
   );
 };

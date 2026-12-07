@@ -10,6 +10,7 @@ interface DashboardRecordProps {
   description?: string;
   extra?: ReactNode;
   divided?: boolean;
+  onClick?: () => void;
 }
 
 export const DashboardRecord = ({
@@ -19,6 +20,7 @@ export const DashboardRecord = ({
   description,
   extra,
   divided = false,
+  onClick,
 }: DashboardRecordProps) => {
   const { token } = theme.useToken();
 
@@ -26,11 +28,25 @@ export const DashboardRecord = ({
     <Flex
       align="center"
       gap={12}
+      onClick={onClick}
+      role={onClick ? 'button' : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      onKeyDown={
+        onClick
+          ? (event) => {
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                onClick();
+              }
+            }
+          : undefined
+      }
       style={{
         padding: '12px 10px',
         margin: '0 -10px',
         borderRadius: token.borderRadiusLG,
         borderBottom: divided ? `1px solid ${token.colorSplit}` : undefined,
+        cursor: onClick ? 'pointer' : undefined,
       }}
     >
       <Flex

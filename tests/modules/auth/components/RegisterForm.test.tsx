@@ -3,10 +3,11 @@ import { vi } from 'vitest';
 import { fireEvent, renderWithProviders, screen, waitFor } from '../../../test-utils';
 import { RegisterForm } from '@/modules/auth/components/RegisterForm';
 
-const { mockRegister, mockNavigate, mockCheckEmail } = vi.hoisted(() => ({
+const { mockRegister, mockNavigate, mockCheckEmail, mockValidateFields } = vi.hoisted(() => ({
   mockRegister: vi.fn(),
   mockNavigate: vi.fn(),
   mockCheckEmail: vi.fn(),
+  mockValidateFields: vi.fn(),
 }));
 
 vi.mock('@/store/api/endpoints/authApi', async (importOriginal) => {
@@ -15,6 +16,7 @@ vi.mock('@/store/api/endpoints/authApi', async (importOriginal) => {
     ...actual,
     useRegisterMutation: () => [mockRegister, { isLoading: false }],
     useCheckRegistrationEmailMutation: () => [mockCheckEmail, { isLoading: false }],
+    useValidateRegistrationFieldsMutation: () => [mockValidateFields, { isLoading: false }],
   };
 });
 
@@ -50,7 +52,11 @@ describe('RegisterForm', () => {
     mockRegister.mockReset();
     mockNavigate.mockReset();
     mockCheckEmail.mockReset();
+    mockValidateFields.mockReset();
     mockCheckEmail.mockReturnValue({ unwrap: () => Promise.resolve({ available: true }) });
+    mockValidateFields.mockReturnValue({
+      unwrap: () => Promise.resolve({ valid: true }),
+    });
   });
 
   it('renders the registration form', () => {

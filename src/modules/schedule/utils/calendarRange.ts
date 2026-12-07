@@ -61,12 +61,12 @@ export const weekDays = (cursor: string) => {
   return Array.from({ length: 7 }, (_, index) => addDays(first, index));
 };
 
-export const formatDayLabel = (dateKey: string) => {
+export const formatDayLabel = (dateKey: string, compact = false) => {
   const [year, month, day] = dateKey.split('-').map(Number);
   return new Date(Date.UTC(year, month - 1, day)).toLocaleDateString('uk-UA', {
     weekday: 'short',
     day: 'numeric',
-    month: 'short',
+    ...(compact ? {} : { month: 'short' as const }),
     timeZone: 'UTC',
   });
 };

@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { Alert, Button, Card, Flex, Skeleton, Typography } from 'antd';
+import { useEffect, useMemo, useState } from 'react';
+import { Alert, Button, Card, Flex, Grid, Skeleton, Typography } from 'antd';
 import { formatLessonTime } from '@/modules/dashboard/components/formatLessonTime';
 import { LESSON_STATUS_LABELS } from '@/modules/practice/constants';
 import { personName } from '@/modules/practice/utils/practiceRules';
@@ -10,9 +10,17 @@ import { useGetMyLessonsQuery, type PracticeLesson } from '@/store/api/endpoints
 const { Text, Title } = Typography;
 
 export const InstructorSchedulePage = () => {
-  const [mode, setMode] = useState<ScheduleViewMode>('week');
+  const screens = Grid.useBreakpoint();
+  const [mode, setMode] = useState<ScheduleViewMode>(() =>
+    typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches
+      ? 'day'
+      : 'week',
+  );
   const [cursor, setCursor] = useState(() => todayKey('Europe/Kyiv'));
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!screens.md) setMode((prev) => (prev === 'week' ? 'day' : prev));
+  }, [screens.md]);
   const bounds = useMemo(() => boundsForView(cursor, mode, 'Europe/Kyiv'), [cursor, mode]);
   const { data, isLoading, isError, refetch } = useGetMyLessonsQuery({
     ...bounds,
@@ -32,6 +40,8 @@ export const InstructorSchedulePage = () => {
     title: personName(lesson.student),
     meta: lesson.car?.plateNumber ?? '',
     scheduledAt: lesson.scheduledAt,
+    durationMin: lesson.durationMin,
+    location: lesson.meetingPlace,
   }));
 
   if (isLoading && !data) {

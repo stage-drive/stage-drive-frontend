@@ -1,29 +1,30 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
-  Avatar,
+  Button,
+  Drawer,
   Flex,
+  Grid,
   Image,
   Layout,
   Menu,
-  Switch,
-  theme,
-  Button,
   Space,
+  Switch,
   Typography,
+  theme,
   type MenuProps,
 } from 'antd';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { useDispatch } from 'react-redux';
 import {
-  UserOutlined,
   DoubleLeftOutlined,
   DoubleRightOutlined,
+  MenuOutlined,
   MoonOutlined,
   SunOutlined,
 } from '@ant-design/icons';
 import { useThemeMode } from '@/app/ThemeModeProvider';
 import { NotificationsDropdown } from '@/modules/notifications/components/NotificationsDropdown';
-import { resolveMediaUrl } from '@/shared/utils/resolveMediaUrl';
+import { SafeAvatar } from '@/shared/components/SafeAvatar';
 import { useGetMeQuery } from '@/store/api/endpoints/authApi';
 import type { UserRole } from '@/store/api/types';
 import { baseApi } from '@/store/api/baseApi';
@@ -48,6 +49,8 @@ interface BaseLayoutProps {
   menuItems: AppNavItem[];
   routePrefix?: string;
   profilePath?: string;
+  /** Mobile drawer nav (student / instructor). */
+  mobileNav?: boolean;
 }
 
 export const BaseLayout: React.FC<BaseLayoutProps> = ({
@@ -55,8 +58,12 @@ export const BaseLayout: React.FC<BaseLayoutProps> = ({
   menuItems,
   routePrefix = '',
   profilePath: profilePathOverride,
+  mobileNav = false,
 }) => {
   const [collapsed, setCollapsed] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const screens = Grid.useBreakpoint();
+  const isMobile = Boolean(mobileNav && !screens.md);
   const navigate = useNavigate();
   const location = useLocation();
   const dispatch = useDispatch();
@@ -91,6 +98,14 @@ export const BaseLayout: React.FC<BaseLayoutProps> = ({
   } = theme.useToken();
   const chrome = layoutChrome(mode);
 
+  useEffect(() => {
+    setDrawerOpen(false);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    if (!isMobile) setDrawerOpen(false);
+  }, [isMobile]);
+
   const handleMenuClick: MenuProps['onClick'] = ({ key }) => {
     if (key === 'logout') {
       localStorage.removeItem('token');
@@ -101,101 +116,156 @@ export const BaseLayout: React.FC<BaseLayoutProps> = ({
     } else {
       navigate(key);
     }
+    setDrawerOpen(false);
   };
 
+  const navMenus = (
+    <>
+      <Menu
+        theme="dark"
+        mode="inline"
+        selectedKeys={[currentPage?.key ?? location.pathname]}
+        items={menuPropsItems}
+        onClick={handleMenuClick}
+        style={{ flex: 'none', borderInlineEnd: 'none' }}
+      />
+      {logoutMenuItems ? (
+        <Menu
+          theme="dark"
+          mode="inline"
+          selectable={false}
+          items={logoutMenuItems}
+          onClick={handleMenuClick}
+          style={{ flex: 'none', marginTop: 'auto', marginBottom: 16, borderInlineEnd: 'none' }}
+        />
+      ) : null}
+    </>
+  );
+
   return (
-    <Layout style={{ minHeight: '100vh', background: chrome.shellBg }}>
-      <Sider
-        collapsible
-        collapsed={collapsed}
-        onCollapse={(value) => setCollapsed(value)}
-        trigger={null}
-        width={248}
-        styles={{
-          root: {
-            overflow: 'visible',
-            zIndex: 3,
-            borderRight: chrome.siderBorder,
-            boxShadow: chrome.siderShadow,
-          },
-          body: { display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 },
-        }}
-      >
-        <Flex vertical style={{ position: 'relative', flex: 1, minHeight: 0 }}>
-          <Button
-            type="primary"
-            shape="circle"
-            aria-label={collapsed ? 'Розгорнути меню' : 'Згорнути меню'}
-            icon={collapsed ? <DoubleRightOutlined /> : <DoubleLeftOutlined />}
-            onClick={() => setCollapsed((value) => !value)}
-            style={{
-              position: 'absolute',
-              zIndex: 5,
-              top: collapsed ? 54 : 78,
-              right: -14,
-              width: 28,
-              height: 28,
-              minWidth: 28,
-              background: colorPrimary,
-              color: '#fff',
-              border: '2px solid #fff',
-              boxShadow: '0 4px 14px rgba(0, 82, 255, 0.45)',
-            }}
-          />
-          <Flex
-            align="center"
-            justify="center"
-            style={{
-              flex: 'none',
-              height: collapsed ? 64 : 72,
-              margin: collapsed ? 8 : 16,
-              overflow: 'hidden',
-              minWidth: 0,
-            }}
-          >
-            <Image
-              src={collapsed ? logoIcon : logoFull}
-              alt="Logo"
-              preview={false}
-              styles={{ root: { width: '100%', lineHeight: 0 } }}
+    <Layout
+      style={{
+        height: '100vh',
+        overflow: 'hidden',
+        background: chrome.shellBg,
+      }}
+    >
+      {!isMobile ? (
+        <Sider
+          collapsible
+          collapsed={collapsed}
+          onCollapse={(value) => setCollapsed(value)}
+          trigger={null}
+          width={248}
+          styles={{
+            root: {
+              overflow: 'visible',
+              zIndex: 3,
+              height: '100vh',
+              borderRight: chrome.siderBorder,
+              boxShadow: chrome.siderShadow,
+            },
+            body: { display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 },
+          }}
+        >
+          <Flex vertical style={{ position: 'relative', flex: 1, minHeight: 0 }}>
+            <Button
+              type="primary"
+              shape="circle"
+              aria-label={collapsed ? 'Розгорнути меню' : 'Згорнути меню'}
+              icon={collapsed ? <DoubleRightOutlined /> : <DoubleLeftOutlined />}
+              onClick={() => setCollapsed((value) => !value)}
               style={{
-                width: '100%',
-                height: collapsed ? 40 : 48,
-                objectFit: 'contain',
+                position: 'absolute',
+                zIndex: 5,
+                top: collapsed ? 54 : 78,
+                right: -14,
+                width: 28,
+                height: 28,
+                minWidth: 28,
+                background: colorPrimary,
+                color: '#fff',
+                border: '2px solid #fff',
+                boxShadow: '0 4px 14px rgba(0, 82, 255, 0.45)',
               }}
             />
+            <Flex
+              align="center"
+              justify="center"
+              style={{
+                flex: 'none',
+                height: collapsed ? 64 : 72,
+                margin: collapsed ? 8 : 16,
+                overflow: 'hidden',
+                minWidth: 0,
+              }}
+            >
+              <Image
+                src={collapsed ? logoIcon : logoFull}
+                alt="Logo"
+                preview={false}
+                styles={{ root: { width: '100%', lineHeight: 0 } }}
+                style={{
+                  width: '100%',
+                  height: collapsed ? 40 : 48,
+                  objectFit: 'contain',
+                }}
+              />
+            </Flex>
+            {navMenus}
           </Flex>
+        </Sider>
+      ) : null}
 
-          <Menu
-            theme="dark"
-            mode="inline"
-            selectedKeys={[currentPage?.key ?? location.pathname]}
-            items={menuPropsItems}
-            onClick={handleMenuClick}
-            style={{ flex: 'none' }}
+      <Drawer
+        placement="left"
+        open={isMobile && drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+        size={280}
+        styles={{
+          body: {
+            padding: 0,
+            background: '#03102B',
+            display: 'flex',
+            flexDirection: 'column',
+            height: '100%',
+          },
+          header: { background: '#03102B', borderBottom: '1px solid rgba(255,255,255,0.08)' },
+        }}
+        title={
+          <Image
+            src={logoFull}
+            alt="Logo"
+            preview={false}
+            style={{ height: 36, objectFit: 'contain' }}
           />
-          {logoutMenuItems ? (
-            <Menu
-              theme="dark"
-              mode="inline"
-              selectable={false}
-              items={logoutMenuItems}
-              onClick={handleMenuClick}
-              style={{ flex: 'none', marginTop: 'auto', marginBottom: 16 }}
-            />
-          ) : null}
+        }
+      >
+        <Flex vertical style={{ flex: 1, minHeight: 0, paddingTop: 8 }}>
+          {navMenus}
         </Flex>
-      </Sider>
+      </Drawer>
 
-      <Layout style={{ background: 'transparent' }}>
+      <Layout
+        style={{
+          background: 'transparent',
+          flex: 1,
+          minWidth: 0,
+          minHeight: 0,
+          height: '100vh',
+          overflow: 'auto',
+        }}
+      >
         <Header
           style={{
-            margin: '12px 16px 0',
-            padding: '0 20px',
-            height: 64,
-            borderRadius: 16,
+            margin: isMobile ? '8px 8px 0' : '12px 16px 0',
+            padding: isMobile ? '0 10px' : '0 20px',
+            height: isMobile ? 56 : 64,
+            flex: 'none',
+            borderRadius: isMobile ? 12 : 16,
             background: chrome.headerBg,
-            position: 'relative',
+            position: 'sticky',
+            top: isMobile ? 8 : 12,
             zIndex: 2,
             boxShadow: chrome.headerShadow,
             border: `1px solid ${chrome.headerBorder}`,
@@ -204,28 +274,49 @@ export const BaseLayout: React.FC<BaseLayoutProps> = ({
             lineHeight: 'normal',
           }}
         >
-          <Flex align="center" justify="space-between" style={{ width: '100%' }}>
-            <Flex vertical style={{ minWidth: 0, maxWidth: '50%' }}>
-              <Text strong ellipsis style={{ fontSize: 16, lineHeight: '22px' }}>
-                {pageTitle}
-              </Text>
-              {pageDescription ? (
-                <Text type="secondary" ellipsis style={{ fontSize: 12, lineHeight: '16px' }}>
-                  {pageDescription}
-                </Text>
+          <Flex align="center" justify="space-between" gap={8} style={{ width: '100%', minWidth: 0 }}>
+            <Flex align="center" gap={8} style={{ minWidth: 0, flex: 1 }}>
+              {isMobile ? (
+                <Button
+                  type="text"
+                  icon={<MenuOutlined />}
+                  aria-label="Відкрити меню"
+                  onClick={() => setDrawerOpen(true)}
+                />
               ) : null}
+              <Flex vertical style={{ minWidth: 0, flex: 1 }}>
+                <Text strong ellipsis style={{ fontSize: isMobile ? 15 : 16, lineHeight: '22px' }}>
+                  {pageTitle}
+                </Text>
+                {pageDescription && !isMobile ? (
+                  <Text type="secondary" ellipsis style={{ fontSize: 12, lineHeight: '16px' }}>
+                    {pageDescription}
+                  </Text>
+                ) : null}
+              </Flex>
             </Flex>
-            <Space size={16} align="center">
-              <Flex align="center" gap={8}>
-                <Text>Темна тема</Text>
+            <Space size={isMobile ? 4 : 16} align="center" style={{ flex: 'none' }}>
+              {!isMobile ? (
+                <Flex align="center" gap={8}>
+                  <Text>Темна тема</Text>
+                  <Switch
+                    checked={mode === 'dark'}
+                    onChange={setDarkTheme}
+                    checkedChildren={<MoonOutlined />}
+                    unCheckedChildren={<SunOutlined />}
+                    aria-label={mode === 'dark' ? 'Увімкнути світлу тему' : 'Увімкнути темну тему'}
+                  />
+                </Flex>
+              ) : (
                 <Switch
+                  size="small"
                   checked={mode === 'dark'}
                   onChange={setDarkTheme}
                   checkedChildren={<MoonOutlined />}
                   unCheckedChildren={<SunOutlined />}
                   aria-label={mode === 'dark' ? 'Увімкнути світлу тему' : 'Увімкнути темну тему'}
                 />
-              </Flex>
+              )}
               <NotificationsDropdown role={user?.role} centerPath={notificationsPath} />
 
               <Button
@@ -233,29 +324,31 @@ export const BaseLayout: React.FC<BaseLayoutProps> = ({
                 onClick={() => navigate(profilePath)}
                 aria-label={profileName ? `${profileName}, ${profileRole}` : 'Профіль'}
                 style={{
-                  height: 44,
-                  padding: '0 8px',
+                  height: isMobile ? 40 : 44,
+                  padding: isMobile ? '0 4px' : '0 8px',
                   lineHeight: 1.2,
                   display: 'inline-flex',
                   alignItems: 'center',
                 }}
               >
-                <Flex align="center" gap={10}>
-                  <Avatar
+                <Flex align="center" gap={isMobile ? 0 : 10}>
+                  <SafeAvatar
                     shape="circle"
-                    size={40}
-                    src={resolveMediaUrl(user?.avatarUrl)}
-                    icon={<UserOutlined />}
+                    size={isMobile ? 36 : 40}
+                    src={user?.avatarUrl}
+                    name={profileName}
                     style={{ flex: 'none' }}
                   />
-                  <Flex vertical justify="center" style={{ maxWidth: 180, lineHeight: 1.2 }}>
-                    <Text strong ellipsis style={{ fontSize: 14, lineHeight: '18px' }}>
-                      {profileName || 'Профіль'}
-                    </Text>
-                    <Text type="secondary" ellipsis style={{ fontSize: 12, lineHeight: '16px' }}>
-                      {profileRole}
-                    </Text>
-                  </Flex>
+                  {!isMobile ? (
+                    <Flex vertical justify="center" style={{ maxWidth: 180, lineHeight: 1.2 }}>
+                      <Text strong ellipsis style={{ fontSize: 14, lineHeight: '18px' }}>
+                        {profileName || 'Профіль'}
+                      </Text>
+                      <Text type="secondary" ellipsis style={{ fontSize: 12, lineHeight: '16px' }}>
+                        {profileRole}
+                      </Text>
+                    </Flex>
+                  ) : null}
                 </Flex>
               </Button>
             </Space>
@@ -264,13 +357,18 @@ export const BaseLayout: React.FC<BaseLayoutProps> = ({
 
         <Content
           style={{
-            margin: 16,
-            padding: 24,
+            margin: isMobile ? 8 : 16,
+            marginBottom: isMobile ? 16 : 24,
+            padding: isMobile ? 12 : 24,
+            paddingBottom: isMobile ? 24 : 40,
+            flex: 'none',
             minHeight: 280,
+            minWidth: 0,
+            overflowX: 'hidden',
             background: chrome.contentBg,
             border: `1px solid ${chrome.contentBorder}`,
             boxShadow: chrome.contentShadow,
-            borderRadius: Math.max(borderRadiusLG, 16),
+            borderRadius: isMobile ? 12 : Math.max(borderRadiusLG, 16),
           }}
         >
           <Outlet />

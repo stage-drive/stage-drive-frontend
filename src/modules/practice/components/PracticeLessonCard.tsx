@@ -37,37 +37,71 @@ export const PracticeLessonCard = ({
 }: PracticeLessonCardProps) => {
   const comment = lessonComment(lesson);
   const instructorNote = instructorCancelledText(lesson, timezone);
+  const carLabel = lesson.car
+    ? `${lesson.car.plateNumber} · ${lesson.car.category} · ${TRANSMISSION_LABELS[lesson.car.transmission]}`
+    : 'Автомобіль не вказано';
+  const place = lesson.meetingPlace?.trim() || 'Місце зустрічі не вказано';
 
   return (
     <Card
       id={practiceLessonDomId(lesson.id)}
-      style={highlighted ? { borderColor: 'var(--ant-color-primary)' } : undefined}
+      size="small"
+      hoverable
+      style={{
+        height: '100%',
+        borderColor: highlighted ? 'var(--ant-color-primary)' : undefined,
+      }}
+      styles={{
+        body: {
+          height: '100%',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 10,
+        },
+      }}
     >
-      <Flex justify="space-between" gap={16} wrap>
-        <Flex vertical gap={4}>
-          <Flex gap={8} wrap>
-            <Tag color={LESSON_STATUS_COLORS[lesson.status]}>{LESSON_STATUS_LABELS[lesson.status]}</Tag>
-            {lesson.bookingStatus ? (
-              <Tag color={BOOKING_STATUS_COLORS[lesson.bookingStatus] ?? 'default'}>
-                {BOOKING_STATUS_LABELS[lesson.bookingStatus] ?? lesson.bookingStatus}
-              </Tag>
-            ) : null}
-            <Tag>{formatDuration(lesson.durationMin)}</Tag>
-          </Flex>
-          {showStudent ? <Text strong>{personName(lesson.student)}</Text> : null}
-          <Text type="secondary">{personName(lesson.instructor)}</Text>
-          <Text type="secondary">
-            {lesson.car
-              ? `${lesson.car.plateNumber} · ${lesson.car.category} · ${TRANSMISSION_LABELS[lesson.car.transmission]}`
-              : 'Автомобіль не вказано'}
-          </Text>
-          <Text type="secondary">{lesson.meetingPlace?.trim() || 'Місце зустрічі не вказано'}</Text>
-          <Text type="secondary">{formatLessonTime(lesson.scheduledAt, timezone)}</Text>
-          {instructorNote ? <Text>{instructorNote}</Text> : null}
-          {comment ? <Text>Коментар: {comment}</Text> : null}
+      <Flex vertical gap={8} style={{ flex: 1, minWidth: 0 }}>
+        <Text strong style={{ fontSize: 15 }}>
+          {formatLessonTime(lesson.scheduledAt, timezone)}
+        </Text>
+        <Flex gap={6} wrap>
+          <Tag color={LESSON_STATUS_COLORS[lesson.status]} style={{ marginInlineEnd: 0 }}>
+            {LESSON_STATUS_LABELS[lesson.status]}
+          </Tag>
+          {lesson.bookingStatus ? (
+            <Tag
+              color={BOOKING_STATUS_COLORS[lesson.bookingStatus] ?? 'default'}
+              style={{ marginInlineEnd: 0 }}
+            >
+              {BOOKING_STATUS_LABELS[lesson.bookingStatus] ?? lesson.bookingStatus}
+            </Tag>
+          ) : null}
+          <Tag style={{ marginInlineEnd: 0 }}>{formatDuration(lesson.durationMin)}</Tag>
         </Flex>
-        {actions ? <Flex gap={8} wrap>{actions}</Flex> : null}
+        <Flex vertical gap={2}>
+          {showStudent ? <Text>{personName(lesson.student)}</Text> : null}
+          <Text type="secondary" style={{ fontSize: 13 }}>
+            {personName(lesson.instructor)}
+          </Text>
+          <Text type="secondary" style={{ fontSize: 13 }}>
+            {carLabel}
+          </Text>
+          <Text type="secondary" style={{ fontSize: 13 }}>
+            {place}
+          </Text>
+        </Flex>
+        {instructorNote ? <Text style={{ fontSize: 13 }}>{instructorNote}</Text> : null}
+        {comment ? (
+          <Text type="secondary" style={{ fontSize: 13 }}>
+            Коментар: {comment}
+          </Text>
+        ) : null}
       </Flex>
+      {actions ? (
+        <Flex gap={8} wrap style={{ marginTop: 'auto' }}>
+          {actions}
+        </Flex>
+      ) : null}
     </Card>
   );
 };

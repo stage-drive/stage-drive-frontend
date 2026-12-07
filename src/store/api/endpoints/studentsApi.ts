@@ -175,9 +175,34 @@ export interface StudentListResponse {
   };
 }
 
+export interface StudentTheoryCourse {
+  id: string;
+  name: string;
+  publicationStatus?: string;
+}
+
+export interface StudentTheoryProgress {
+  completedLessonCount: number;
+  totalLessonCount: number;
+  percent: number;
+  lessons?: Array<{
+    lessonId: string;
+    title?: string;
+    completed: boolean;
+    completedAt?: string | null;
+  }>;
+}
+
+export interface StudentTheorySection {
+  course: StudentTheoryCourse | null;
+  progress: StudentTheoryProgress | null;
+}
+
 export interface StudentCard extends Omit<StudentListItem, 'category' | 'transmission'> {
   updatedAt: string;
   student: StudentProfile | null;
+  /** Є у GET /students/me — курс і прогрес теорії групи. */
+  theory?: StudentTheorySection | null;
 }
 
 export interface UpdateStudentRequest {

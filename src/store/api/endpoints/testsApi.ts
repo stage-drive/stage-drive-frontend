@@ -105,11 +105,19 @@ export interface UpdateQuestionRequest {
   options?: Array<{ id?: string; text: string; isCorrect: boolean }>;
 }
 
+export type TestUnavailableReason =
+  | 'IN_PROGRESS'
+  | 'ALREADY_PASSED'
+  | 'ATTEMPTS_EXHAUSTED'
+  | 'TEST_UNAVAILABLE'
+  | string;
+
 export interface StudentLessonTest {
   id: string;
   name: string;
   description?: string | null;
   lessonId: string;
+  courseId?: string;
   passingScore: number;
   maxAttempts: number;
   timeLimitMinutes?: number | null;
@@ -117,18 +125,57 @@ export interface StudentLessonTest {
   passed: boolean;
   attemptsUsed: number;
   attemptsLeft: number;
+  /** Нормалізовано з nextAttemptAvailable бекенду. */
   canStart: boolean;
+  nextAttemptAvailable?: boolean;
+  unavailableReason?: TestUnavailableReason | null;
   requiresLessonRetry?: boolean;
   activeAttemptId?: string | null;
+  openAttemptId?: string | null;
+  lockedNextUntilPassed?: boolean;
+  message?: string | null;
   questions?: Array<{
     id: string;
     text: string;
     type: QuestionType;
     position: number;
-    points: number;
+    points?: number;
     options: Array<{ id: string; text: string; position: number }>;
   }>;
 }
+
+/** Бек віддає nextAttemptAvailable / openAttemptId; UI очікує canStart / activeAttemptId. */
+export const normalizeStudentLessonTest = (
+  raw: StudentLessonTest & Record<string, unknown>,
+): StudentLessonTest => {
+  const nextAttemptAvailable =
+    typeof raw.nextAttemptAvailable === 'boolean'
+      ? raw.nextAttemptAvailable
+      : Boolean(raw.canStart);
+  const openAttemptId =
+    (raw.openAttemptId as string | null | undefined) ??
+    (raw.activeAttemptId as string | null | undefined) ??
+    null;
+  const unavailableReason =
+    (raw.unavailableReason as TestUnavailableReason | null | undefined) ?? null;
+  const requiresLessonRetry =
+    Boolean(raw.requiresLessonRetry) ||
+    unavailableReason === 'ATTEMPTS_EXHAUSTED' ||
+    Boolean(raw.message);
+
+  return {
+    ...raw,
+    maxAttempts: Number(raw.maxAttempts ?? 3),
+    attemptsUsed: Number(raw.attemptsUsed ?? 0),
+    attemptsLeft: Number(raw.attemptsLeft ?? 0),
+    nextAttemptAvailable,
+    canStart: nextAttemptAvailable,
+    openAttemptId,
+    activeAttemptId: openAttemptId,
+    unavailableReason,
+    requiresLessonRetry,
+  };
+};
 
 export interface TestAttempt {
   id: string;
@@ -491,6 +538,8 @@ export const testsApi = baseApi.injectEndpoints({
 
     getLessonTest: builder.query<StudentLessonTest, string>({
       query: (lessonId) => `lessons/${lessonId}/test`,
+      transformResponse: (response: StudentLessonTest & Record<string, unknown>) =>
+        normalizeStudentLessonTest(response),
       providesTags: (_result, _error, lessonId) => [
         { type: 'Test', id: `lesson-${lessonId}` },
         'Test',

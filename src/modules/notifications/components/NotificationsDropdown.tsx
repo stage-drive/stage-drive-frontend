@@ -2,7 +2,10 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { App, Badge, Button, Dropdown, Empty, Flex, List, Spin, Tag, Typography } from 'antd';
 import { BellOutlined } from '@ant-design/icons';
-import { notificationTypeLabel } from '@/modules/notifications/constants';
+import {
+  notificationTypeLabel,
+  notificationTypeTagColor,
+} from '@/modules/notifications/constants';
 import { useOpenNotification } from '@/modules/notifications/utils/useOpenNotification';
 import { getApiErrorMessage } from '@/shared/utils/apiError';
 import {
@@ -53,7 +56,7 @@ export const NotificationsDropdown = ({ role, centerPath }: NotificationsDropdow
       popupRender={() => (
         <div
           style={{
-            width: 380,
+            width: 'min(380px, calc(100vw - 24px))',
             maxHeight: 480,
             overflow: 'auto',
             background: 'var(--ant-color-bg-elevated, #fff)',
@@ -108,15 +111,36 @@ export const NotificationsDropdown = ({ role, centerPath }: NotificationsDropdow
                       void openNotification(item);
                     }}
                   >
-                    <Flex vertical gap={4} style={{ width: '100%' }}>
+                    <Flex vertical gap={4} style={{ width: '100%', minWidth: 0 }}>
                       <Flex justify="space-between" gap={8} align="start">
-                        <Text strong={unreadItem}>{item.text}</Text>
+                        <Text
+                          strong={unreadItem}
+                          style={{
+                            flex: 1,
+                            minWidth: 0,
+                            whiteSpace: 'normal',
+                            wordBreak: 'break-word',
+                          }}
+                        >
+                          {item.text}
+                        </Text>
                         {unreadItem ? <Badge status="processing" /> : null}
                       </Flex>
-                      <Flex justify="space-between" gap={8}>
-                        <Tag style={{ marginInlineEnd: 0 }}>{notificationTypeLabel(item.type)}</Tag>
-                        <Text type="secondary" style={{ fontSize: 11 }}>
-                          {new Date(item.createdAt).toLocaleString('uk-UA')}
+                      <Flex justify="space-between" gap={8} wrap>
+                        <Tag
+                          color={notificationTypeTagColor(item.type)}
+                          style={{ marginInlineEnd: 0 }}
+                        >
+                          {notificationTypeLabel(item.type)}
+                        </Tag>
+                        <Text type="secondary" style={{ fontSize: 11, whiteSpace: 'nowrap' }}>
+                          {new Date(item.createdAt).toLocaleString('uk-UA', {
+                            day: '2-digit',
+                            month: '2-digit',
+                            year: 'numeric',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}
                         </Text>
                       </Flex>
                     </Flex>

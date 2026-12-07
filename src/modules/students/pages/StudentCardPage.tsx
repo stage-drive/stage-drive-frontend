@@ -9,6 +9,7 @@ import {
   Empty,
   Flex,
   Form,
+  Grid,
   Skeleton,
   Tabs,
   Typography,
@@ -57,6 +58,8 @@ export const StudentCardPage = ({
   const { id = '' } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { message, modal } = App.useApp();
+  const screens = Grid.useBreakpoint();
+  const isMobile = !screens.md;
   const [editForm] = Form.useForm<StudentFormValues>();
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [isGroupOpen, setIsGroupOpen] = useState(false);
@@ -237,10 +240,21 @@ export const StudentCardPage = ({
           </Flex>
 
           <Tabs
+            size={isMobile ? 'small' : 'middle'}
+            tabBarGutter={isMobile ? 8 : 24}
+            moreIcon={null}
+            tabBarStyle={
+              isMobile
+                ? {
+                    marginBottom: 12,
+                  }
+                : undefined
+            }
+            className={isMobile ? 'student-card-tabs-mobile' : undefined}
             items={[
               {
                 key: 'main',
-                label: 'Основна інформація',
+                label: isMobile ? 'Інфо' : 'Основна інформація',
                 children: (
                   <Descriptions column={1} bordered size="small">
                     <Descriptions.Item label="Дата створення">
@@ -350,13 +364,41 @@ export const StudentCardPage = ({
                     <Empty description="Інструктора не призначено" />
                   ),
               },
-              {
-                key: 'payments',
-                label: 'Оплати',
-                children: <StudentPaymentsTab studentId={card.id} mode={mode} />,
-              },
+              // Оплати лише для адміна: інструктор/викладач отримують 403 від API
+              ...(mode === 'manage'
+                ? [
+                    {
+                      key: 'payments',
+                      label: 'Оплати',
+                      children: <StudentPaymentsTab studentId={card.id} mode={mode} />,
+                    },
+                  ]
+                : []),
             ]}
           />
+          {isMobile ? (
+            <style>{`
+              .student-card-tabs-mobile .ant-tabs-nav {
+                margin-bottom: 12px;
+              }
+              .student-card-tabs-mobile .ant-tabs-nav-wrap {
+                flex: 1;
+              }
+              .student-card-tabs-mobile .ant-tabs-nav-list {
+                width: 100%;
+                display: flex;
+              }
+              .student-card-tabs-mobile .ant-tabs-tab {
+                flex: 1;
+                justify-content: center;
+                margin: 0 !important;
+                padding-inline: 4px !important;
+              }
+              .student-card-tabs-mobile .ant-tabs-nav-operations {
+                display: none !important;
+              }
+            `}</style>
+          ) : null}
         </Flex>
       </Card>
 

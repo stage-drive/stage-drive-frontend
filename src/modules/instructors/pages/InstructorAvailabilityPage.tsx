@@ -8,7 +8,9 @@ import {
   Dropdown,
   Flex,
   Form,
+  Grid,
   Input,
+  List,
   Modal,
   Select,
   Skeleton,
@@ -52,6 +54,7 @@ import {
   type PracticeSlotPreview,
 } from '@/modules/instructors/utils/practiceSlotsPreview';
 import { boundsForView, todayKey } from '@/modules/schedule/utils/calendarRange';
+import { useThemeMode } from '@/app/ThemeModeProvider';
 import { personName } from '@/modules/practice/utils/practiceRules';
 
 const { Title, Text } = Typography;
@@ -63,11 +66,22 @@ const SLOT_STATUS_LABELS: Record<PracticeSlotPreview['status'], string> = {
   PAST: 'Минулий',
 };
 
-const SLOT_STATUS_COLORS: Record<PracticeSlotPreview['status'], string> = {
-  FREE: 'green',
-  BOOKED: 'blue',
-  TIME_OFF: 'orange',
+/** Light: Ant Design presets. Dark: soft tint + bright text (no pale pills). */
+const SLOT_STATUS_LIGHT: Record<PracticeSlotPreview['status'], string> = {
+  FREE: 'success',
+  BOOKED: 'processing',
+  TIME_OFF: 'warning',
   PAST: 'default',
+};
+
+const SLOT_STATUS_DARK: Record<
+  PracticeSlotPreview['status'],
+  { color: string; background: string; borderColor: string }
+> = {
+  FREE: { color: '#95DE64', background: 'rgba(82, 196, 26, 0.18)', borderColor: '#52C41A' },
+  BOOKED: { color: '#91CAFF', background: 'rgba(22, 119, 255, 0.2)', borderColor: '#1677FF' },
+  TIME_OFF: { color: '#FFC069', background: 'rgba(250, 140, 22, 0.2)', borderColor: '#FA8C16' },
+  PAST: { color: '#D6DEEB', background: 'rgba(145, 163, 196, 0.2)', borderColor: '#8FA3C4' },
 };
 
 const DAYS: DayOfWeek[] = [
@@ -103,7 +117,23 @@ export const InstructorAvailabilityPage = ({
   mode = 'self',
 }: InstructorAvailabilityPageProps) => {
   const { message } = App.useApp();
+  const { mode: themeMode } = useThemeMode();
+  const screens = Grid.useBreakpoint();
+  const isMobile = !screens.md;
   const { rowSelection } = useTableSelection();
+
+  const slotStatusTag = (status: PracticeSlotPreview['status']) =>
+    themeMode === 'dark' ? (
+      <Tag style={SLOT_STATUS_DARK[status]}>{SLOT_STATUS_LABELS[status]}</Tag>
+    ) : (
+      <Tag color={SLOT_STATUS_LIGHT[status]}>{SLOT_STATUS_LABELS[status]}</Tag>
+    );
+
+  const formatSlotTime = (startMin: number, endMin: number) =>
+    `${String(Math.floor(startMin / 60)).padStart(2, '0')}:${String(startMin % 60).padStart(
+      2,
+      '0',
+    )} – ${String(Math.floor(endMin / 60)).padStart(2, '0')}:${String(endMin % 60).padStart(2, '0')}`;
   const { data: me } = useGetMeQuery();
   const { data: instructorsData } = useGetOrganizationMembersQuery(
     { role: 'INSTRUCTOR', status: 'ACTIVE', limit: 100 },
@@ -317,10 +347,50 @@ export const InstructorAvailabilityPage = ({
         ) : null}
         {previewSlots.length === 0 ? (
           <EmptySlots />
+        ) : isMobile ? (
+          <List
+            loading={practiceQuery.isFetching}
+            split={false}
+            dataSource={previewSlots}
+            renderItem={(row) => (
+              <List.Item style={{ padding: '0 0 8px', border: 'none' }}>
+                <div
+                  style={{
+                    width: '100%',
+                    minWidth: 0,
+                    padding: '10px 12px',
+                    borderRadius: 10,
+                    border: '1px solid var(--ant-color-border-secondary, #f0f0f0)',
+                    boxSizing: 'border-box',
+                  }}
+                >
+                  <Flex justify="space-between" gap={8} align="flex-start">
+                    <Flex vertical gap={2} style={{ minWidth: 0, flex: 1 }}>
+                      <Text strong style={{ fontSize: 13 }}>
+                        {new Date(`${row.dateKey}T12:00:00`).toLocaleDateString('uk-UA', {
+                          weekday: 'short',
+                          day: 'numeric',
+                          month: 'short',
+                        })}
+                      </Text>
+                      <Text type="secondary" style={{ fontSize: 12 }}>
+                        {formatSlotTime(row.startMin, row.endMin)}
+                      </Text>
+                      <Text style={{ fontSize: 12 }} ellipsis>
+                        {row.lesson?.student ? personName(row.lesson.student) : '—'}
+                      </Text>
+                    </Flex>
+                    {slotStatusTag(row.status)}
+                  </Flex>
+                </div>
+              </List.Item>
+            )}
+          />
         ) : (
           <Table
             rowKey="id"
             size="small"
+            tableLayout="fixed"
             pagination={false}
             loading={practiceQuery.isFetching}
             dataSource={previewSlots}
@@ -338,23 +408,19 @@ export const InstructorAvailabilityPage = ({
               {
                 title: 'Час',
                 key: 'time',
-                render: (_, row) =>
-                  `${String(Math.floor(row.startMin / 60)).padStart(2, '0')}:${String(
-                    row.startMin % 60,
-                  ).padStart(2, '0')} – ${String(Math.floor(row.endMin / 60)).padStart(2, '0')}:${String(
-                    row.endMin % 60,
-                  ).padStart(2, '0')}`,
+                width: 140,
+                render: (_, row) => formatSlotTime(row.startMin, row.endMin),
               },
               {
                 title: 'Статус',
                 dataIndex: 'status',
-                render: (status: PracticeSlotPreview['status']) => (
-                  <Tag color={SLOT_STATUS_COLORS[status]}>{SLOT_STATUS_LABELS[status]}</Tag>
-                ),
+                width: 120,
+                render: (status: PracticeSlotPreview['status']) => slotStatusTag(status),
               },
               {
                 title: 'Студент',
                 key: 'student',
+                ellipsis: true,
                 render: (_, row) =>
                   row.lesson?.student ? personName(row.lesson.student) : '—',
               },
@@ -373,9 +439,70 @@ export const InstructorAvailabilityPage = ({
       >
         {timeOff.length === 0 ? (
           <Text type="secondary">Записів немає</Text>
+        ) : isMobile ? (
+          <List
+            split={false}
+            dataSource={timeOff}
+            renderItem={(row) => (
+              <List.Item style={{ padding: '0 0 8px', border: 'none' }}>
+                <div
+                  style={{
+                    width: '100%',
+                    minWidth: 0,
+                    padding: '10px 12px',
+                    borderRadius: 10,
+                    border: '1px solid var(--ant-color-border-secondary, #f0f0f0)',
+                    boxSizing: 'border-box',
+                  }}
+                >
+                  <Flex justify="space-between" gap={8} align="flex-start">
+                    <Flex vertical gap={4} style={{ minWidth: 0, flex: 1 }}>
+                      <Text strong>{row.type}</Text>
+                      <Text type="secondary" style={{ fontSize: 12 }}>
+                        {new Date(row.startsAt).toLocaleString('uk-UA')}
+                        {' — '}
+                        {new Date(row.endsAt).toLocaleString('uk-UA')}
+                      </Text>
+                      <Text style={{ fontSize: 12 }}>{row.reason || '—'}</Text>
+                    </Flex>
+                    <Dropdown
+                      trigger={['click']}
+                      menu={{
+                        items: [
+                          {
+                            key: 'delete',
+                            icon: <DeleteOutlined />,
+                            label: 'Видалити',
+                            danger: true,
+                          },
+                        ],
+                        onClick: ({ key }) => {
+                          if (key !== 'delete' || !effectiveId) return;
+                          void deleteTimeOff({ instructorId: effectiveId, timeOffId: row.id })
+                            .unwrap()
+                            .then(() => message.success('Запис видалено'))
+                            .catch((err: unknown) =>
+                              message.error(getApiErrorMessage(err, 'Не вдалося видалити')),
+                            );
+                        },
+                      }}
+                    >
+                      <Button
+                        type="text"
+                        size="small"
+                        icon={<EllipsisOutlined />}
+                        aria-label="Дії для запису недоступності"
+                      />
+                    </Dropdown>
+                  </Flex>
+                </div>
+              </List.Item>
+            )}
+          />
         ) : (
           <Table
             rowKey="id"
+            tableLayout="fixed"
             rowSelection={rowSelection}
             pagination={{
               pageSize: DEFAULT_TABLE_PAGE_SIZE,
@@ -383,7 +510,7 @@ export const InstructorAvailabilityPage = ({
             }}
             dataSource={timeOff}
             columns={[
-              { title: 'Тип', dataIndex: 'type' },
+              { title: 'Тип', dataIndex: 'type', width: 120 },
               {
                 title: 'Початок',
                 dataIndex: 'startsAt',
@@ -397,12 +524,13 @@ export const InstructorAvailabilityPage = ({
               {
                 title: 'Причина',
                 dataIndex: 'reason',
+                ellipsis: true,
                 render: (value: string | null) => value || '—',
               },
               {
                 title: 'Дії',
                 key: 'actions',
-                width: 80,
+                width: 64,
                 render: (_, row) => (
                   <Flex justify="end">
                     <Dropdown
@@ -417,7 +545,7 @@ export const InstructorAvailabilityPage = ({
                           },
                         ],
                         onClick: ({ key }) => {
-                          if (key !== 'delete') return;
+                          if (key !== 'delete' || !effectiveId) return;
                           void deleteTimeOff({ instructorId: effectiveId, timeOffId: row.id })
                             .unwrap()
                             .then(() => message.success('Запис видалено'))

@@ -1,14 +1,14 @@
 import type { FC } from 'react';
-import { Avatar, Button, Card, Flex, Space, Tag, Typography, Upload, theme } from 'antd';
+import { Button, Card, Flex, Grid, Space, Tag, Typography, Upload, theme } from 'antd';
 import type { UploadProps } from 'antd';
-import { DeleteOutlined, UploadOutlined, UserOutlined } from '@ant-design/icons';
+import { DeleteOutlined, UploadOutlined } from '@ant-design/icons';
 import {
   ACCOUNT_STATUS_COLORS,
   ACCOUNT_STATUS_LABELS,
 } from '@/modules/students/constants';
 import type { StudentAccountStatus } from '@/store/api/endpoints/studentsApi';
 import type { UserRole } from '@/store/api/types';
-import { resolveMediaUrl } from '@/shared/utils/resolveMediaUrl';
+import { SafeAvatar } from '@/shared/components/SafeAvatar';
 
 const { Text, Title } = Typography;
 
@@ -46,6 +46,8 @@ export const ProfileAvatar: FC<ProfileAvatarProps> = ({
   onDelete,
 }) => {
   const { token } = theme.useToken();
+  const screens = Grid.useBreakpoint();
+  const isMobile = !screens.md;
   const accountKey = status as StudentAccountStatus | null | undefined;
   const accountStatus =
     accountKey && accountKey in ACCOUNT_STATUS_LABELS
@@ -55,25 +57,70 @@ export const ProfileAvatar: FC<ProfileAvatarProps> = ({
         }
       : undefined;
 
+  const actions = (
+    <Space size={8} wrap style={{ flex: 'none' }}>
+      <Upload
+        accept="image/*"
+        showUploadList={false}
+        beforeUpload={() => false}
+        onChange={onUpload}
+      >
+        <Button
+          size="small"
+          icon={<UploadOutlined />}
+          loading={isUploading}
+          aria-label="Завантажити фото"
+        >
+          {isMobile ? 'Фото' : 'Завантажити фото'}
+        </Button>
+      </Upload>
+      {avatarUrl ? (
+        <Button
+          size="small"
+          icon={<DeleteOutlined />}
+          danger
+          loading={isDeleting}
+          onClick={onDelete}
+          aria-label="Видалити фото"
+        >
+          {isMobile ? null : 'Видалити фото'}
+        </Button>
+      ) : null}
+    </Space>
+  );
+
   return (
     <Card
       size="small"
       variant="borderless"
       style={{ background: token.colorFillAlter }}
-      styles={{ body: { padding: '10px 14px' } }}
+      styles={{ body: { padding: isMobile ? '10px 12px' : '10px 14px' } }}
     >
-      <Flex align="center" gap={12} wrap>
-        <Avatar
-          size={64}
-          src={resolveMediaUrl(avatarUrl)}
-          icon={<UserOutlined />}
+      <Flex align={isMobile ? 'flex-start' : 'center'} gap={12} wrap={false}>
+        <SafeAvatar
+          size={isMobile ? 56 : 64}
+          src={avatarUrl}
+          name={`${firstName} ${lastName}`}
           style={{ backgroundColor: token.colorPrimary, flex: 'none' }}
         />
-        <Flex vertical gap={2} style={{ minWidth: 0, flex: 1 }}>
-          <Flex align="center" gap={8} wrap>
-            <Title level={5} style={{ margin: 0 }}>
+        <Flex vertical gap={4} style={{ minWidth: 0, flex: 1 }}>
+          <Flex align="flex-start" justify="space-between" gap={8}>
+            <Title
+              level={5}
+              style={{
+                margin: 0,
+                minWidth: 0,
+                flex: 1,
+                lineHeight: 1.3,
+                wordBreak: 'normal',
+                overflowWrap: 'break-word',
+              }}
+            >
               {firstName} {lastName}
             </Title>
+            {!isMobile ? actions : null}
+          </Flex>
+          <Flex gap={6} wrap align="center">
             <Tag color="blue" style={{ marginInlineEnd: 0 }}>
               {ROLE_LABEL[role] ?? role}
             </Tag>
@@ -83,27 +130,11 @@ export const ProfileAvatar: FC<ProfileAvatarProps> = ({
               </Tag>
             ) : null}
           </Flex>
-          <Text type="secondary" ellipsis>
+          <Text type="secondary" ellipsis style={{ maxWidth: '100%' }}>
             {email}
           </Text>
+          {isMobile ? <div style={{ marginTop: 4 }}>{actions}</div> : null}
         </Flex>
-        <Space size={8} wrap>
-          <Upload
-            accept="image/*"
-            showUploadList={false}
-            beforeUpload={() => false}
-            onChange={onUpload}
-          >
-            <Button icon={<UploadOutlined />} loading={isUploading}>
-              Завантажити фото
-            </Button>
-          </Upload>
-          {avatarUrl ? (
-            <Button icon={<DeleteOutlined />} danger loading={isDeleting} onClick={onDelete}>
-              Видалити фото
-            </Button>
-          ) : null}
-        </Space>
       </Flex>
     </Card>
   );

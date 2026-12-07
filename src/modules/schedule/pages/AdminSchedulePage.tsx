@@ -1,9 +1,33 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Alert, App, Button, Card, Flex, Radio, Select, Skeleton, Tag, Typography } from 'antd';
-import { PlusOutlined } from '@ant-design/icons';
+import {
+  Alert,
+  App,
+  Button,
+  Card,
+  Dropdown,
+  Flex,
+  Radio,
+  Segmented,
+  Select,
+  Skeleton,
+  Table,
+  Tag,
+  Typography,
+} from 'antd';
+import {
+  CalendarOutlined,
+  EllipsisOutlined,
+  LeftOutlined,
+  PlusOutlined,
+  RightOutlined,
+  UnorderedListOutlined,
+} from '@ant-design/icons';
 import { formatLessonTime } from '@/modules/dashboard/components/formatLessonTime';
-import { LESSON_STATUS_LABELS } from '@/modules/practice/constants';
+import {
+  LESSON_STATUS_COLORS,
+  LESSON_STATUS_LABELS,
+} from '@/modules/practice/constants';
 import { PracticeDetailsModal } from '@/modules/practice/components/PracticeDetailsModal';
 import { personName } from '@/modules/practice/utils/practiceRules';
 import { CancelLessonModal } from '@/modules/schedule/components/CancelLessonModal';
@@ -14,6 +38,8 @@ import { ScheduleCalendar, type ScheduleEntry } from '@/modules/schedule/compone
 import { readLessonActionError, type LessonActionError } from '@/modules/schedule/utils/lessonErrors';
 import {
   boundsForView,
+  formatViewTitle,
+  shiftCursor,
   todayKey,
   type ScheduleViewMode,
 } from '@/modules/schedule/utils/calendarRange';
@@ -23,6 +49,10 @@ import {
   THEORY_FORMAT_LABELS,
   theoryLessonFormat,
 } from '@/modules/schedule/utils/theoryFormat';
+import {
+  DEFAULT_TABLE_PAGE_SIZE,
+  useTableSelection,
+} from '@/shared/hooks/useTableSelection';
 import { getApiErrorMessage } from '@/shared/utils/apiError';
 import { useGetCourseQuery } from '@/store/api/endpoints/coursesApi';
 import {
@@ -46,6 +76,7 @@ import { useGetOrganizationMembersQuery } from '@/store/api/endpoints/usersApi';
 const { Text, Title } = Typography;
 
 type ScheduleKind = 'THEORY' | 'PRACTICE';
+type ScheduleLayout = 'calendar' | 'table';
 
 const STATUS_OPTIONS: Array<{ value: LessonStatus | 'ALL'; label: string }> = [
   { value: 'ALL', label: 'Усі статуси' },
@@ -58,7 +89,9 @@ const STATUS_OPTIONS: Array<{ value: LessonStatus | 'ALL'; label: string }> = [
 export const AdminSchedulePage = () => {
   const { message, modal } = App.useApp();
   const navigate = useNavigate();
+  const { rowSelection } = useTableSelection();
   const [kind, setKind] = useState<ScheduleKind>('THEORY');
+  const [layout, setLayout] = useState<ScheduleLayout>('calendar');
   const [mode, setMode] = useState<ScheduleViewMode>('week');
   const [cursor, setCursor] = useState(() => todayKey('Europe/Kyiv'));
   const [status, setStatus] = useState<LessonStatus | 'ALL'>('ALL');
@@ -88,6 +121,7 @@ export const AdminSchedulePage = () => {
     setKind('THEORY');
     setCursor(wallClockInTimeZone(lesson.scheduledAt, previewZone).date);
     setSelectedTheory(lesson);
+    setSelectedPractice(null);
   }, [focusLessonId, focusedAttendance.data]);
 
   // Тягнемо обидва списки завжди: інакше після перемикання Теорія/Практика
@@ -202,18 +236,47 @@ export const AdminSchedulePage = () => {
           title: personName(lesson.student),
           meta: `${personName(lesson.instructor)}${lesson.car ? ` · ${lesson.car.plateNumber}` : ''}`,
           scheduledAt: lesson.scheduledAt,
+          durationMin: lesson.durationMin,
+          location: lesson.meetingPlace,
         }))
       : visibleTheory.map((lesson) => ({
           id: lesson.id,
           type: 'THEORY' as const,
           status: lesson.status,
-          title: lesson.topic,
-          meta: `${lesson.group.name} · ${personName(lesson.teacher)}`,
+          title: lesson.group.name,
+          meta: `${personName(lesson.teacher)} · ${lesson.topic}`,
           scheduledAt: lesson.scheduledAt,
+          durationMin: lesson.durationMin,
+          location: lesson.classroom,
           format: theoryLessonFormat(lesson),
         }));
 
+  const selectLesson = (id: string) => {
+    if (kind === 'PRACTICE') {
+      setSelectedPractice(visiblePractice.find((lesson) => lesson.id === id) ?? null);
+      setSelectedTheory(null);
+      return;
+    }
+    setSelectedTheory(visibleTheory.find((lesson) => lesson.id === id) ?? null);
+    setSelectedPractice(null);
+  };
+
   const selectedTheoryFormat = selectedTheory ? theoryLessonFormat(selectedTheory) : null;
+
+  const sortedTheory = useMemo(
+    () =>
+      [...visibleTheory].sort((left, right) =>
+        left.scheduledAt.localeCompare(right.scheduledAt),
+      ),
+    [visibleTheory],
+  );
+  const sortedPractice = useMemo(
+    () =>
+      [...visiblePractice].sort((left, right) =>
+        left.scheduledAt.localeCompare(right.scheduledAt),
+      ),
+    [visiblePractice],
+  );
 
   const activeQuery = kind === 'PRACTICE' ? practiceQuery : theoryQuery;
   const activeZoned = kind === 'PRACTICE' ? zonedPractice : zonedTheory;
@@ -281,6 +344,14 @@ export const AdminSchedulePage = () => {
       </Flex>
 
       <Flex gap={12} wrap align="center">
+        <Segmented<ScheduleLayout>
+          value={layout}
+          onChange={setLayout}
+          options={[
+            { label: 'Календар', value: 'calendar', icon: <CalendarOutlined /> },
+            { label: 'Таблиця', value: 'table', icon: <UnorderedListOutlined /> },
+          ]}
+        />
         <Radio.Group
           value={kind}
           onChange={(event) => {
@@ -326,24 +397,255 @@ export const AdminSchedulePage = () => {
       </Flex>
 
       <Card>
-        <ScheduleCalendar
-          cursor={cursor}
-          mode={mode}
-          timeZone={timeZone}
-          entries={entries}
-          onCursorChange={setCursor}
-          onModeChange={setMode}
-          onSelect={(id) => {
-            if (kind === 'PRACTICE') {
-              setSelectedPractice(practiceLessons.find((lesson) => lesson.id === id) ?? null);
-              setSelectedTheory(null);
-              return;
-            }
-            setSelectedTheory(theoryLessons.find((lesson) => lesson.id === id) ?? null);
-            setSelectedPractice(null);
-          }}
-        />
-        {!listLoading && !listError && entries.length === 0 ? (
+        {layout === 'calendar' ? (
+          <ScheduleCalendar
+            cursor={cursor}
+            mode={mode}
+            timeZone={timeZone}
+            entries={entries}
+            onCursorChange={setCursor}
+            onModeChange={setMode}
+            onSelect={selectLesson}
+          />
+        ) : (
+          <Flex vertical gap={12}>
+            <Flex align="center" justify="space-between" gap={12} wrap>
+              <Flex align="center" gap={8} wrap>
+                <Button
+                  icon={<LeftOutlined />}
+                  onClick={() => setCursor(shiftCursor(cursor, mode, -1))}
+                />
+                <Button
+                  onClick={() =>
+                    setCursor(wallClockInTimeZone(new Date().toISOString(), timeZone).date)
+                  }
+                >
+                  Сьогодні
+                </Button>
+                <Button
+                  icon={<RightOutlined />}
+                  onClick={() => setCursor(shiftCursor(cursor, mode, 1))}
+                />
+                <Text strong>{formatViewTitle(cursor, mode)}</Text>
+              </Flex>
+              <Segmented
+                value={mode}
+                onChange={(value) => setMode(value as ScheduleViewMode)}
+                options={[
+                  { label: 'День', value: 'day' },
+                  { label: 'Тиждень', value: 'week' },
+                  { label: 'Місяць', value: 'month' },
+                ]}
+              />
+            </Flex>
+
+            {kind === 'THEORY' ? (
+              <Table<TheoryLesson>
+                rowKey="id"
+                rowSelection={rowSelection}
+                dataSource={sortedTheory}
+                pagination={{
+                  pageSize: DEFAULT_TABLE_PAGE_SIZE,
+                  showSizeChanger: false,
+                }}
+                locale={{ emptyText: 'Немає теоретичних занять у цьому періоді' }}
+                onRow={(row) => ({
+                  onClick: () => selectLesson(row.id),
+                  style: { cursor: 'pointer' },
+                })}
+                columns={[
+                  {
+                    title: 'Дата',
+                    key: 'when',
+                    width: 180,
+                    render: (_, row) => formatLessonTime(row.scheduledAt, timeZone),
+                  },
+                  {
+                    title: 'Тема',
+                    dataIndex: 'topic',
+                    render: (value: string, row) => {
+                      const format = theoryLessonFormat(row);
+                      return (
+                        <Flex vertical gap={2}>
+                          <Text>{value}</Text>
+                          {format ? (
+                            <Tag
+                              color={THEORY_FORMAT_COLORS[format]}
+                              style={{ width: 'fit-content', marginInlineEnd: 0 }}
+                            >
+                              {THEORY_FORMAT_LABELS[format]}
+                            </Tag>
+                          ) : null}
+                        </Flex>
+                      );
+                    },
+                  },
+                  {
+                    title: 'Група',
+                    key: 'group',
+                    render: (_, row) => row.group.name,
+                  },
+                  {
+                    title: 'Викладач',
+                    key: 'teacher',
+                    render: (_, row) => personName(row.teacher),
+                  },
+                  {
+                    title: 'Статус',
+                    dataIndex: 'status',
+                    width: 140,
+                    render: (value: LessonStatus) => (
+                      <Tag color={LESSON_STATUS_COLORS[value]}>{LESSON_STATUS_LABELS[value]}</Tag>
+                    ),
+                  },
+                  {
+                    title: 'Дії',
+                    key: 'actions',
+                    width: 80,
+                    render: (_, row) => {
+                      const items = [
+                        { key: 'open', label: 'Відкрити' },
+                        ...(row.status === 'SCHEDULED'
+                          ? [
+                              { key: 'edit', label: 'Редагувати' },
+                              { key: 'move', label: 'Перенести' },
+                              { key: 'cancel', label: 'Скасувати', danger: true },
+                            ]
+                          : []),
+                        { key: 'delete', label: 'Видалити', danger: true },
+                      ];
+                      return (
+                        <Flex justify="end" onClick={(event) => event.stopPropagation()}>
+                          <Dropdown
+                            trigger={['click']}
+                            menu={{
+                              items,
+                              onClick: ({ key }) => {
+                                if (key === 'open') selectLesson(row.id);
+                                if (key === 'edit') {
+                                  selectLesson(row.id);
+                                  setEditingTheory(row);
+                                }
+                                if (key === 'move') {
+                                  selectLesson(row.id);
+                                  setActionError(null);
+                                  setMovingTheory(row);
+                                }
+                                if (key === 'cancel') {
+                                  selectLesson(row.id);
+                                  setCancellingTheory(row);
+                                }
+                                if (key === 'delete') removeTheory(row);
+                              },
+                            }}
+                          >
+                            <Button
+                              type="text"
+                              icon={<EllipsisOutlined />}
+                              aria-label={`Дії для ${row.topic}`}
+                            />
+                          </Dropdown>
+                        </Flex>
+                      );
+                    },
+                  },
+                ]}
+              />
+            ) : (
+              <Table<PracticeLesson>
+                rowKey="id"
+                rowSelection={rowSelection}
+                dataSource={sortedPractice}
+                pagination={{
+                  pageSize: DEFAULT_TABLE_PAGE_SIZE,
+                  showSizeChanger: false,
+                }}
+                locale={{ emptyText: 'Немає практичних занять у цьому періоді' }}
+                onRow={(row) => ({
+                  onClick: () => selectLesson(row.id),
+                  style: { cursor: 'pointer' },
+                })}
+                columns={[
+                  {
+                    title: 'Дата',
+                    key: 'when',
+                    width: 180,
+                    render: (_, row) => formatLessonTime(row.scheduledAt, timeZone),
+                  },
+                  {
+                    title: 'Студент',
+                    key: 'student',
+                    render: (_, row) => personName(row.student) || '—',
+                  },
+                  {
+                    title: 'Інструктор',
+                    key: 'instructor',
+                    render: (_, row) => personName(row.instructor),
+                  },
+                  {
+                    title: 'Авто',
+                    key: 'car',
+                    render: (_, row) => row.car?.plateNumber ?? '—',
+                  },
+                  {
+                    title: 'Статус',
+                    dataIndex: 'status',
+                    width: 140,
+                    render: (value: LessonStatus) => (
+                      <Tag color={LESSON_STATUS_COLORS[value]}>{LESSON_STATUS_LABELS[value]}</Tag>
+                    ),
+                  },
+                  {
+                    title: 'Дії',
+                    key: 'actions',
+                    width: 80,
+                    render: (_, row) => {
+                      const items = [
+                        { key: 'open', label: 'Відкрити' },
+                        ...(row.status === 'SCHEDULED'
+                          ? [
+                              { key: 'move', label: 'Перенести' },
+                              { key: 'cancel', label: 'Скасувати', danger: true },
+                            ]
+                          : []),
+                      ];
+                      return (
+                        <Flex justify="end" onClick={(event) => event.stopPropagation()}>
+                          <Dropdown
+                            trigger={['click']}
+                            menu={{
+                              items,
+                              onClick: ({ key }) => {
+                                if (key === 'open') selectLesson(row.id);
+                                if (key === 'move') {
+                                  selectLesson(row.id);
+                                  setActionError(null);
+                                  setMovingPractice(row);
+                                }
+                                if (key === 'cancel') {
+                                  selectLesson(row.id);
+                                  setCancellingPractice(row);
+                                }
+                              },
+                            }}
+                          >
+                            <Button
+                              type="text"
+                              icon={<EllipsisOutlined />}
+                              aria-label={`Дії для заняття ${personName(row.student) || row.id}`}
+                            />
+                          </Dropdown>
+                        </Flex>
+                      );
+                    },
+                  },
+                ]}
+              />
+            )}
+          </Flex>
+        )}
+
+        {layout === 'calendar' && !listLoading && !listError && entries.length === 0 ? (
           <Alert
             type="info"
             showIcon

@@ -115,9 +115,15 @@ export const slotTooLongMessage = (completedMinutes: number) =>
   remainingHoursMessage(formatPracticeHours(remainingPracticeMinutes(completedMinutes)));
 
 export const readBookError = (error: unknown) => {
+  const message = getApiErrorMessage(error, PRACTICE_MESSAGES.slotTaken);
+  if (/на цей день|уже є заплановане|уже є запис/i.test(message)) {
+    return /на цей день/i.test(message)
+      ? PRACTICE_MESSAGES.dayAlreadyBooked
+      : message;
+  }
   const status = (error as { status?: number }).status;
-  if (status === 409) return PRACTICE_MESSAGES.slotTaken;
-  return getApiErrorMessage(error, PRACTICE_MESSAGES.slotTaken);
+  if (status === 409) return message || PRACTICE_MESSAGES.slotTaken;
+  return message;
 };
 
 export const readStudentCancelError = (error: unknown) => {

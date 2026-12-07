@@ -36,9 +36,11 @@ export const TeacherSchedulePage = () => {
     id: lesson.id,
     type: 'THEORY',
     status: lesson.status,
-    title: lesson.topic,
-    meta: lesson.group.name,
+    title: lesson.group.name,
+    meta: lesson.topic,
     scheduledAt: lesson.scheduledAt,
+    durationMin: lesson.durationMin,
+    location: lesson.classroom,
     format: theoryLessonFormat(lesson),
   }));
   const selectedFormat = selected ? theoryLessonFormat(selected) : null;

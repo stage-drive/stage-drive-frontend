@@ -212,7 +212,6 @@ export const InvitationTable: React.FC<InvitationTableProps> = ({
         loading={isLoading}
         locale={{ emptyText: hasFilters ? 'Нічого не знайдено' : 'Запрошень поки немає' }}
         style={{ marginTop: 16 }}
-        scroll={{ x: 700 }}
         pagination={{
           pageSize: DEFAULT_TABLE_PAGE_SIZE,
           showSizeChanger: false,

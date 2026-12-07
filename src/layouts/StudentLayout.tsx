@@ -72,5 +72,10 @@ const studentMenuItems: AppNavItem[] = [
 ];
 
 export const StudentLayout = () => (
-  <BaseLayout roleTitle="Студент" menuItems={studentMenuItems} routePrefix="/student" />
+  <BaseLayout
+    roleTitle="Студент"
+    menuItems={studentMenuItems}
+    routePrefix="/student"
+    mobileNav
+  />
 );

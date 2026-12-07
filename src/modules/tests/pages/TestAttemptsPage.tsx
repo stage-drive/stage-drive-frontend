@@ -22,11 +22,17 @@ import {
 
 const { Title, Text } = Typography;
 
+const looksLikeId = (value: string) =>
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value.trim());
+
 const studentName = (row: TestAttempt) => {
-  const flat = [row.lastName, row.firstName].filter(Boolean).join(' ');
-  if (flat) return flat;
-  if (row.student) return `${row.student.lastName} ${row.student.firstName}`;
-  return row.studentId;
+  const flat = [row.lastName, row.firstName].filter(Boolean).join(' ').trim();
+  if (flat && !looksLikeId(flat)) return flat;
+  if (row.student) {
+    const nested = `${row.student.lastName} ${row.student.firstName}`.trim();
+    if (nested && !looksLikeId(nested)) return nested;
+  }
+  return 'Студент';
 };
 
 interface TestAttemptsPageProps {
