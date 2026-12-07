@@ -40,6 +40,8 @@ export const InstructorSchedulePage = () => {
     title: personName(lesson.student),
     meta: lesson.car?.plateNumber ?? '',
     scheduledAt: lesson.scheduledAt,
+    durationMin: lesson.durationMin,
+    location: lesson.meetingPlace,
   }));
 
   if (isLoading && !data) {

@@ -23,6 +23,7 @@ type MyTestRow = {
   testId: string;
   testName: string;
   lessonId?: string;
+  lastAttemptId?: string;
   attemptsCount: number;
   bestScorePercent: number | null;
   lastResult: TestAttempt['result'];
@@ -79,6 +80,7 @@ export const StudentTestsPage = () => {
           testId: attempt.testId,
           testName: attempt.testName ?? attempt.testId,
           lessonId: attempt.lessonId,
+          lastAttemptId: attempt.id,
           attemptsCount: 1,
           bestScorePercent,
           lastResult: attempt.result,
@@ -94,13 +96,13 @@ export const StudentTestsPage = () => {
       existing.passed = passed;
       existing.lastResult = attempt.result ?? existing.lastResult;
       existing.lastStatus = attempt.status;
-      if (completedAt) {
-        const prev = existing.lastCompletedAt
-          ? new Date(existing.lastCompletedAt).getTime()
-          : 0;
-        if (new Date(completedAt).getTime() >= prev) {
-          existing.lastCompletedAt = completedAt;
-        }
+      const prevCompleted = existing.lastCompletedAt
+        ? new Date(existing.lastCompletedAt).getTime()
+        : 0;
+      const nextCompleted = completedAt ? new Date(completedAt).getTime() : 0;
+      if (nextCompleted >= prevCompleted) {
+        if (completedAt) existing.lastCompletedAt = completedAt;
+        existing.lastAttemptId = attempt.id;
       }
       if (attempt.lessonId) existing.lessonId = attempt.lessonId;
       if (attempt.testName) existing.testName = attempt.testName;
@@ -126,10 +128,22 @@ export const StudentTestsPage = () => {
   const focusedTest = myTests.find((test) => test.testId === focusTestId) ?? null;
 
   useEffect(() => {
-    if (focusedTest?.lessonId) {
+    if (!focusedTest) return;
+    // Складений тест: бекенд на lessons/:id/test дає 403 — відкриваємо результат спроби.
+    if (focusedTest.passed && focusedTest.lastAttemptId) {
+      navigate(`/student/tests/attempts/${focusedTest.lastAttemptId}`, { replace: true });
+      return;
+    }
+    if (!focusedTest.passed && focusedTest.lessonId) {
       navigate(`/student/theory/lessons/${focusedTest.lessonId}/test`, { replace: true });
     }
-  }, [focusedTest?.lessonId, navigate]);
+  }, [
+    focusedTest,
+    focusedTest?.passed,
+    focusedTest?.lastAttemptId,
+    focusedTest?.lessonId,
+    navigate,
+  ]);
 
   if (profileLoading || attemptsLoading) {
     return (
@@ -202,7 +216,6 @@ export const StudentTestsPage = () => {
                     showTotal: (total) => `${total} тестів`,
                   }}
                   locale={{ emptyText: 'Ви ще не проходили жодного тесту' }}
-                  scroll={{ x: 720 }}
                   onRow={(row) => ({
                     style:
                       row.testId === focusTestId
@@ -218,7 +231,6 @@ export const StudentTestsPage = () => {
                     {
                       title: 'Статус',
                       dataIndex: 'passed',
-                      width: 120,
                       render: (passed: boolean) =>
                         passed ? (
                           <Tag color="success" style={{ marginInlineEnd: 0 }}>
@@ -233,36 +245,51 @@ export const StudentTestsPage = () => {
                     {
                       title: 'Спроб',
                       dataIndex: 'attemptsCount',
-                      width: 72,
+                      width: 64,
                       align: 'center',
+                      responsive: ['sm'],
                     },
                     {
                       title: 'Кращий бал',
                       dataIndex: 'bestScorePercent',
-                      width: 100,
+                      width: 88,
                       align: 'center',
+                      responsive: ['md'],
                       render: (value: number | null) =>
                         value != null ? `${value}%` : '—',
                     },
                     {
                       title: 'Остання спроба',
                       dataIndex: 'lastCompletedAt',
-                      width: 168,
+                      responsive: ['md'],
                       render: (value?: string | null) => formatDateTime(value),
                     },
                     {
                       title: '',
                       key: 'action',
-                      width: 110,
+                      width: 88,
                       align: 'right',
-                      render: (_, row) =>
-                        row.lessonId ? (
-                          <Link to={`/student/theory/lessons/${row.lessonId}/test`}>
-                            <Button type="link" size="small" style={{ paddingInline: 0 }}>
-                              {row.passed ? 'Переглянути' : 'Продовжити'}
-                            </Button>
-                          </Link>
-                        ) : null,
+                      render: (_, row) => {
+                        if (row.passed && row.lastAttemptId) {
+                          return (
+                            <Link to={`/student/tests/attempts/${row.lastAttemptId}`}>
+                              <Button type="link" size="small" style={{ paddingInline: 0 }}>
+                                Результат
+                              </Button>
+                            </Link>
+                          );
+                        }
+                        if (row.lessonId) {
+                          return (
+                            <Link to={`/student/theory/lessons/${row.lessonId}/test`}>
+                              <Button type="link" size="small" style={{ paddingInline: 0 }}>
+                                Продовжити
+                              </Button>
+                            </Link>
+                          );
+                        }
+                        return null;
+                      },
                     },
                   ]}
                 />
@@ -283,7 +310,6 @@ export const StudentTestsPage = () => {
                     showTotal: (total) => `${total} спроб`,
                   }}
                   locale={{ emptyText: 'Спроб ще немає' }}
-                  scroll={{ x: 760 }}
                   columns={[
                     {
                       title: 'Тест',
@@ -294,13 +320,14 @@ export const StudentTestsPage = () => {
                     {
                       title: '№',
                       dataIndex: 'attemptNumber',
-                      width: 48,
+                      width: 40,
                       align: 'center',
+                      responsive: ['sm'],
                     },
                     {
                       title: 'Статус',
                       dataIndex: 'status',
-                      width: 120,
+                      responsive: ['md'],
                       render: (value: keyof typeof ATTEMPT_STATUS_LABELS) => (
                         <Tag
                           color={ATTEMPT_STATUS_COLORS[value]}
@@ -313,7 +340,6 @@ export const StudentTestsPage = () => {
                     {
                       title: 'Результат',
                       dataIndex: 'result',
-                      width: 120,
                       render: (value?: keyof typeof TEST_RESULT_LABELS | null) =>
                         value ? (
                           <Tag
@@ -329,7 +355,7 @@ export const StudentTestsPage = () => {
                     {
                       title: 'Бал',
                       key: 'score',
-                      width: 64,
+                      width: 56,
                       align: 'center',
                       render: (_, row) =>
                         row.scorePercent != null ? `${row.scorePercent}%` : '—',
@@ -337,11 +363,24 @@ export const StudentTestsPage = () => {
                     {
                       title: 'Дата',
                       key: 'date',
-                      width: 168,
+                      responsive: ['sm'],
                       render: (_, row) =>
                         formatDateTime(
                           row.submittedAt ?? row.completedAt ?? row.startedAt,
                         ),
+                    },
+                    {
+                      title: '',
+                      key: 'action',
+                      width: 80,
+                      align: 'right',
+                      render: (_, row: TestAttempt) => (
+                        <Link to={`/student/tests/attempts/${row.id}`}>
+                          <Button type="link" size="small" style={{ paddingInline: 0 }}>
+                            Відкрити
+                          </Button>
+                        </Link>
+                      ),
                     },
                   ]}
                 />

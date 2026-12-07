@@ -204,7 +204,7 @@ export const StudentDashboardPage = () => {
         logoUrl={data.organization.logoUrl}
         organizationName={data.organization.name}
         extra={
-          <Button type="primary" onClick={() => navigate(primaryAction.to)}>
+          <Button type="primary" block onClick={() => navigate(primaryAction.to)}>
             {primaryAction.label}
           </Button>
         }

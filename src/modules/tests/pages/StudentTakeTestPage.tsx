@@ -167,20 +167,37 @@ export const StudentTakeTestPage = () => {
   }
 
   if (isError || !lessonTest) {
+    const status =
+      typeof lessonTestError === 'object' &&
+      lessonTestError !== null &&
+      'status' in lessonTestError
+        ? (lessonTestError as { status?: number }).status
+        : undefined;
+    const forbidden = status === 403;
+
     return (
-      <Alert
-        type="error"
-        showIcon
-        title="Тест недоступний"
-        description={getApiErrorMessage(
-          lessonTestError,
-          'Опублікований тест для цього уроку не знайдено або немає доступу. Перевірте: група має курс, урок відкритий (попередній складено), тест опубліковано.',
-        )}
-        action={
-          <Button size="small" onClick={() => void refetch()}>
-            Повторити
-          </Button>
+      <Result
+        status={forbidden ? 'warning' : 'error'}
+        title={forbidden ? 'Тест уже недоступний для проходження' : 'Тест недоступний'}
+        subTitle={
+          forbidden
+            ? 'Ймовірно, тест уже складено або спроби вичерпано. Результат можна переглянути в «Мої тести».'
+            : getApiErrorMessage(
+                lessonTestError,
+                'Опублікований тест для цього уроку не знайдено або немає доступу.',
+              )
         }
+        extra={[
+          <Button key="tests" type="primary" onClick={() => navigate('/student/tests')}>
+            Мої тести
+          </Button>,
+          <Button key="theory" onClick={() => navigate('/student/theory')}>
+            До курсу
+          </Button>,
+          <Button key="retry" onClick={() => void refetch()}>
+            Повторити
+          </Button>,
+        ]}
       />
     );
   }

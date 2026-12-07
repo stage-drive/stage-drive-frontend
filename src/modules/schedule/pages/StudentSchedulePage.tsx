@@ -29,9 +29,11 @@ const entryFromLesson = (lesson: ScheduleLessonItem): ScheduleEntry => {
       id: lesson.id,
       type: 'THEORY',
       status: lesson.status,
-      title: lesson.topic,
-      meta: lesson.group.name,
+      title: lesson.group.name,
+      meta: lesson.topic,
       scheduledAt: lesson.scheduledAt,
+      durationMin: lesson.durationMin,
+      location: lesson.classroom,
       format: theoryLessonFormat(lesson),
     };
   }
@@ -42,6 +44,8 @@ const entryFromLesson = (lesson: ScheduleLessonItem): ScheduleEntry => {
     title: personName(lesson.instructor),
     meta: lesson.car?.plateNumber ?? '',
     scheduledAt: lesson.scheduledAt,
+    durationMin: lesson.durationMin,
+    location: lesson.meetingPlace,
   };
 };
 
