@@ -57,7 +57,7 @@ const formatDate = (value: string) =>
   });
 
 export const NotificationsPage = () => {
-  const { message } = App.useApp();
+  const { message, modal } = App.useApp();
   const screens = Grid.useBreakpoint();
   const isMobile = !screens.md;
   const { data: me } = useGetMeQuery();
@@ -165,14 +165,23 @@ export const NotificationsPage = () => {
     }
   };
 
-  const onDeleteOne = async (notification: AppNotification) => {
-    try {
-      await deleteOne(notification.id).unwrap();
-      setSelectedKeys((prev) => prev.filter((key) => key !== notification.id));
-      message.success('Сповіщення видалено');
-    } catch (err: unknown) {
-      message.error(getApiErrorMessage(err, 'Не вдалося видалити сповіщення'));
-    }
+  const onDeleteOne = (notification: AppNotification) => {
+    modal.confirm({
+      title: 'Видалити сповіщення?',
+      content: 'Цю дію не можна скасувати.',
+      okText: 'Видалити',
+      cancelText: 'Скасувати',
+      okButtonProps: { danger: true },
+      onOk: async () => {
+        try {
+          await deleteOne(notification.id).unwrap();
+          setSelectedKeys((prev) => prev.filter((key) => key !== notification.id));
+          message.success('Сповіщення видалено');
+        } catch (err: unknown) {
+          message.error(getApiErrorMessage(err, 'Не вдалося видалити сповіщення'));
+        }
+      },
+    });
   };
 
   return (
@@ -301,9 +310,7 @@ export const NotificationsPage = () => {
               unread
                 ? { key: 'read', icon: <CheckOutlined />, label: 'Прочитати' }
                 : { key: 'unread', icon: <UndoOutlined />, label: 'Непрочитане' },
-              ...(item.entity
-                ? [{ key: 'open', icon: <EyeOutlined />, label: 'Відкрити' }]
-                : []),
+              { key: 'open', icon: <EyeOutlined />, label: 'Відкрити' },
               {
                 key: 'delete',
                 icon: <DeleteOutlined />,
@@ -315,11 +322,10 @@ export const NotificationsPage = () => {
             return (
               <List.Item style={{ padding: '0 0 8px', border: 'none' }}>
                 <div
-                  role={item.entity ? 'button' : undefined}
-                  tabIndex={item.entity ? 0 : undefined}
+                  role="button"
+                  tabIndex={0}
                   onClick={() => void openNotification(item)}
                   onKeyDown={(event) => {
-                    if (!item.entity) return;
                     if (event.key === 'Enter' || event.key === ' ') {
                       event.preventDefault();
                       void openNotification(item);
@@ -336,7 +342,7 @@ export const NotificationsPage = () => {
                     background: unread
                       ? 'color-mix(in srgb, var(--ant-color-primary, #1677ff) 6%, transparent)'
                       : 'var(--ant-color-bg-container, #fff)',
-                    cursor: item.entity ? 'pointer' : 'default',
+                    cursor: 'pointer',
                     boxSizing: 'border-box',
                   }}
                 >

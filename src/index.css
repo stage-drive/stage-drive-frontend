@@ -8,6 +8,17 @@ body {
   overflow-x: hidden;
 }
 
+/* Sidebar nav: vertical scroll without visible scrollbar track */
+.app-sider-nav {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.app-sider-nav::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+}
+
 @media (max-width: 767px) {
   .ant-table {
     font-size: 13px;

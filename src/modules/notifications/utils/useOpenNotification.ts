@@ -29,8 +29,8 @@ export const useOpenNotification = (role?: UserRole | string | null) => {
       }
     }
 
-    if (!notification.entity) return;
-
+    // Always resolve via GET /notifications/{id}/target (access-checked).
+    // List `entity` is only a hint — it may be null even when a target exists.
     try {
       const target = await loadTarget(notification.id).unwrap();
       const path = pathForNotificationEntity(role, target);
@@ -41,12 +41,14 @@ export const useOpenNotification = (role?: UserRole | string | null) => {
       navigate(path);
     } catch (error: unknown) {
       const status = statusOf(error);
-      if (status === 403) {
-        message.warning('Немає доступу до пов’язаної сутності');
+      if (status === 404) {
+        if (notification.entity) {
+          message.info('Пов’язану сутність не знайдено');
+        }
         return;
       }
-      if (status === 404) {
-        message.info('Пов’язану сутність не знайдено');
+      if (status === 403) {
+        message.warning('Немає доступу до пов’язаної сутності');
         return;
       }
       message.error(getApiErrorMessage(error, 'Не вдалося відкрити сповіщення'));

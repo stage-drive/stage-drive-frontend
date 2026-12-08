@@ -120,14 +120,24 @@ export const BaseLayout: React.FC<BaseLayoutProps> = ({
   };
 
   const navMenus = (
-    <>
+    <div
+      className="app-sider-nav"
+      style={{
+        flex: 1,
+        minHeight: 0,
+        minWidth: 0,
+        overflowY: 'auto',
+        overflowX: 'hidden',
+        paddingBottom: 16,
+      }}
+    >
       <Menu
         theme="dark"
         mode="inline"
         selectedKeys={[currentPage?.key ?? location.pathname]}
         items={menuPropsItems}
         onClick={handleMenuClick}
-        style={{ flex: 'none', borderInlineEnd: 'none' }}
+        style={{ borderInlineEnd: 'none', width: '100%' }}
       />
       {logoutMenuItems ? (
         <Menu
@@ -136,10 +146,10 @@ export const BaseLayout: React.FC<BaseLayoutProps> = ({
           selectable={false}
           items={logoutMenuItems}
           onClick={handleMenuClick}
-          style={{ flex: 'none', marginTop: 'auto', marginBottom: 16, borderInlineEnd: 'none' }}
+          style={{ borderInlineEnd: 'none', width: '100%', marginTop: 8 }}
         />
       ) : null}
-    </>
+    </div>
   );
 
   return (
@@ -162,33 +172,40 @@ export const BaseLayout: React.FC<BaseLayoutProps> = ({
               overflow: 'visible',
               zIndex: 3,
               height: '100vh',
+              position: 'relative',
               borderRight: chrome.siderBorder,
               boxShadow: chrome.siderShadow,
             },
-            body: { display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 },
+            body: {
+              display: 'flex',
+              flexDirection: 'column',
+              height: '100%',
+              minHeight: 0,
+              overflow: 'visible',
+            },
           }}
         >
-          <Flex vertical style={{ position: 'relative', flex: 1, minHeight: 0 }}>
-            <Button
-              type="primary"
-              shape="circle"
-              aria-label={collapsed ? 'Розгорнути меню' : 'Згорнути меню'}
-              icon={collapsed ? <DoubleRightOutlined /> : <DoubleLeftOutlined />}
-              onClick={() => setCollapsed((value) => !value)}
-              style={{
-                position: 'absolute',
-                zIndex: 5,
-                top: collapsed ? 54 : 78,
-                right: -14,
-                width: 28,
-                height: 28,
-                minWidth: 28,
-                background: colorPrimary,
-                color: '#fff',
-                border: '2px solid #fff',
-                boxShadow: '0 4px 14px rgba(0, 82, 255, 0.45)',
-              }}
-            />
+          <Button
+            type="primary"
+            shape="circle"
+            aria-label={collapsed ? 'Розгорнути меню' : 'Згорнути меню'}
+            icon={collapsed ? <DoubleRightOutlined /> : <DoubleLeftOutlined />}
+            onClick={() => setCollapsed((value) => !value)}
+            style={{
+              position: 'absolute',
+              zIndex: 6,
+              top: collapsed ? 54 : 78,
+              right: -14,
+              width: 28,
+              height: 28,
+              minWidth: 28,
+              background: colorPrimary,
+              color: '#fff',
+              border: '2px solid #fff',
+              boxShadow: '0 4px 14px rgba(0, 82, 255, 0.45)',
+            }}
+          />
+          <Flex vertical style={{ flex: 1, minHeight: 0, overflow: 'hidden' }}>
             <Flex
               align="center"
               justify="center"

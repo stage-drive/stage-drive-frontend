@@ -8,7 +8,7 @@ import type { UserRole } from '@/store/api/types';
  * практика — адмін, інструктор і студент на своїх сторінках практики;
  * тест — редактор для адміна і викладача, список студента з переходом до уроку;
  * спроба — лише студент;
- * оплата — адмін і студент.
+ * оплата — власник, адмін і студент.
  */
 export const pathForNotificationEntity = (
   role: UserRole | string | null | undefined,
@@ -36,6 +36,7 @@ export const pathForNotificationEntity = (
       if (role === 'STUDENT') return `/student/tests/attempts/${id}`;
       return null;
     case 'PAYMENT':
+      if (role === 'OWNER') return `/owner/payments?payment=${id}`;
       if (role === 'ADMIN') return `/admin/payments?payment=${id}`;
       if (role === 'STUDENT') return `/student/payments?payment=${id}`;
       return null;

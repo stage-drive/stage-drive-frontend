@@ -2,6 +2,7 @@ import {
   HomeOutlined,
   UserSwitchOutlined,
   BarChartOutlined,
+  DollarOutlined,
   BellOutlined,
   UserOutlined,
   BankOutlined,
@@ -30,6 +31,12 @@ const ownerMenuItems: AppNavItem[] = [
     description: 'Філії та аналітика по школі',
   },
   {
+    key: '/owner/payments',
+    icon: <DollarOutlined />,
+    label: 'Оплата',
+    description: 'Оплати та фінансові операції',
+  },
+  {
     key: '/owner/notifications',
     icon: <BellOutlined />,
     label: 'Сповіщення',
@@ -51,5 +58,10 @@ const ownerMenuItems: AppNavItem[] = [
 ];
 
 export const OwnerLayout = () => (
-  <BaseLayout roleTitle="Панель Власника" menuItems={ownerMenuItems} routePrefix="/owner" />
+  <BaseLayout
+    roleTitle="Панель Власника"
+    menuItems={ownerMenuItems}
+    routePrefix="/owner"
+    mobileNav
+  />
 );

@@ -6,6 +6,7 @@ import {
   Card,
   Flex,
   Form,
+  Grid,
   Input,
   Popconfirm,
   Skeleton,
@@ -50,6 +51,8 @@ const getErrorMessage = (error: unknown, fallback: string) => {
 
 export const SchoolSettingsPage = () => {
   const { token } = theme.useToken();
+  const screens = Grid.useBreakpoint();
+  const isMobile = !screens.md;
   const [form] = Form.useForm<{ name: string }>();
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [logoPreview, setLogoPreview] = useState<string>();
@@ -132,25 +135,27 @@ export const SchoolSettingsPage = () => {
   }
 
   return (
-    <Flex vertical gap={24} style={{ maxWidth: 760 }}>
+    <Flex vertical gap={isMobile ? 16 : 24} style={{ maxWidth: 760, width: '100%' }}>
       <Card variant="borderless" style={{ background: token.colorFillAlter }}>
-        <Flex align="center" gap={20} wrap>
+        <Flex align={isMobile ? 'flex-start' : 'center'} gap={isMobile ? 14 : 20} wrap>
           <SafeAvatar
-            size={96}
+            size={isMobile ? 72 : 96}
             src={logoPreview ?? organization.logoUrl}
             name={organization.name}
             icon={<BankOutlined />}
             style={{ backgroundColor: token.colorPrimary, flex: 'none' }}
           />
-          <Flex vertical gap={8}>
-            <Text strong>{organization.name}</Text>
+          <Flex vertical gap={8} style={{ minWidth: 0, flex: 1 }}>
+            <Text strong style={{ wordBreak: 'break-word' }}>
+              {organization.name}
+            </Text>
             <Text type="secondary">Часовий пояс: {organization.timezone}</Text>
             <Upload
               accept={ACCEPTED_LOGO_TYPES.join(',')}
               showUploadList={false}
               beforeUpload={beforeUploadLogo}
             >
-              <Button icon={<UploadOutlined />}>
+              <Button icon={<UploadOutlined />} block={isMobile}>
                 {logoFile ? 'Логотип обрано' : 'Завантажити логотип'}
               </Button>
             </Upload>
@@ -170,7 +175,7 @@ export const SchoolSettingsPage = () => {
           >
             <Input />
           </Form.Item>
-          <Button type="primary" htmlType="submit" loading={isSaving}>
+          <Button type="primary" htmlType="submit" loading={isSaving} block={isMobile}>
             Зберегти зміни
           </Button>
         </Form>
@@ -191,7 +196,7 @@ export const SchoolSettingsPage = () => {
           okButtonProps={{ danger: true, loading: isDeleting }}
           onConfirm={() => void onDelete()}
         >
-          <Button danger icon={<DeleteOutlined />} loading={isDeleting}>
+          <Button danger icon={<DeleteOutlined />} loading={isDeleting} block={isMobile}>
             Видалити автошколу
           </Button>
         </Popconfirm>

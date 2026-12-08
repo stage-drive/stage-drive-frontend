@@ -88,6 +88,7 @@ export const AppRoutes = () => {
           <Route path="/owner/dashboard" element={<OwnerDashboardPage />} />
           <Route path="/owner/admins" element={<InviteAdminPage />} />
           <Route path="/owner/branches" element={<PlaceholderPage title="Філії та статистика" />} />
+          <Route path="/owner/payments" element={<PaymentsPage />} />
           <Route path="/owner/notifications" element={<NotificationsPage />} />
           <Route path="/owner/profile" element={<ProfilePage />} />
           <Route path="/owner/school-settings" element={<SchoolSettingsPage />} />
