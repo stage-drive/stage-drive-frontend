@@ -1,7 +1,8 @@
 import { useMemo } from 'react';
-import { Alert, Button, Flex, Row, Tag, Typography } from 'antd';
+import { Alert, Button, Flex, Grid, Row, Tag, Typography } from 'antd';
 import {
   CarOutlined,
+  DollarOutlined,
   SettingOutlined,
   TeamOutlined,
   UserSwitchOutlined,
@@ -20,6 +21,8 @@ const { Text } = Typography;
 
 export const OwnerDashboardPage = () => {
   const navigate = useNavigate();
+  const screens = Grid.useBreakpoint();
+  const isMobile = !screens.md;
   const { data, isLoading, isError, refetch } = useGetOwnerDashboardQuery();
   const { data: carsData } = useGetCarsQuery({ limit: 100 }, { skip: !data });
 
@@ -55,11 +58,11 @@ export const OwnerDashboardPage = () => {
         logoUrl={data.organization.logoUrl}
         organizationName={data.organization.name}
         extra={
-          <Flex gap={8} wrap>
+          <Flex gap={8} wrap vertical={isMobile} style={isMobile ? { width: '100%' } : undefined}>
             <Tag color={schoolActive ? 'success' : 'error'}>
               {schoolActive ? 'Автошкола активна' : 'Автошколу заблоковано'}
             </Tag>
-            <Button type="primary" onClick={() => navigate('/owner/school-settings')}>
+            <Button type="primary" block={isMobile} onClick={() => navigate('/owner/school-settings')}>
               Налаштування
             </Button>
           </Flex>
@@ -137,6 +140,13 @@ export const OwnerDashboardPage = () => {
                 onClick={() => navigate('/owner/admins')}
               >
                 Адміністратори
+              </Button>
+              <Button
+                icon={<DollarOutlined />}
+                block
+                onClick={() => navigate('/owner/payments')}
+              >
+                Оплати
               </Button>
               <Button
                 icon={<SettingOutlined />}
